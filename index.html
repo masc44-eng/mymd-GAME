@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>갓겜 픽셀 방치형 RPG - 스킬 팝업 & 스킵 에디션</title>
+    <style>
+        body { margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; background: radial-gradient(circle, #1a1a2e, #000000); font-family: 'Courier New', Courier, monospace; overflow-y: auto; overflow-x: auto; padding: 20px;}
+        
+        #app-wrapper { display: flex; gap: 12px; align-items: stretch; height: 680px; position: relative; width: max-content; justify-content: center;}
+
+        /* 시작 인트로 화면 */
+        #intro-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(10, 10, 10, 0.95); z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 12px; backdrop-filter: blur(5px); }
+        .game-title { color: #ff9800; font-size: 42px; font-weight: bold; text-shadow: 4px 4px 0 #e65100, -1px -1px 0 #fff; margin-bottom: 40px; text-align: center; line-height: 1.2;}
+        .save-card { background: linear-gradient(145deg, #444, #222); border: 2px solid #ff9800; border-radius: 12px; padding: 20px; cursor: pointer; text-align: center; transition: 0.2s; box-shadow: 0 6px 15px rgba(230,81,0,0.5); width: 280px; margin-bottom: 20px; }
+        .save-card:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(230,81,0,0.7); border-color: #ffb74d; }
+        .btn-new-game { background: linear-gradient(to bottom, #4CAF50, #2E7D32); box-shadow: 0 6px 0 #1B5E20; color: white; border: none; padding: 20px 40px; font-size: 22px; border-radius: 8px; cursor: pointer; font-weight: bold; font-family: inherit; transition: 0.1s;}
+        .btn-new-game:active { transform: translateY(6px); box-shadow: none; }
+        .btn-delete-save { background: transparent; color: #ff5252; border: 1px solid #ff5252; padding: 8px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; font-family: inherit; font-size: 12px; transition: 0.2s; }
+        .btn-delete-save:hover { background: rgba(244, 67, 54, 0.2); }
+
+        /* 공통 패널 스타일 */
+        .side-panel { width: 250px; background-color: #1e1e1e; border: 3px solid #444; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 20px rgba(0,0,0,0.6); }
+        #raid-panel { width: 270px; border-color: #d32f2f; }
+        
+        .panel-header { background: linear-gradient(to right, #111, #222, #111); padding: 12px; text-align: center; color: #fff; font-weight: bold; border-bottom: 2px solid #333; display: flex; flex-direction: column; gap: 10px; font-size:14px; text-shadow: 1px 1px 2px #000; }
+        .panel-btn-group { display: flex; gap: 8px; }
+        .panel-btn { flex: 1; color: white; border: none; padding: 8px; border-radius: 6px; font-weight: bold; cursor: pointer; font-family: inherit; font-size: 11px; box-shadow: 0 3px 0 rgba(0,0,0,0.3); transition: 0.1s;}
+        .panel-btn:active { transform: translateY(3px); box-shadow: none; }
+        #save-btn { background: #4CAF50; } #restart-btn { background: #f44336; }
+        
+        #party-info-list { flex: 1; padding: 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+        .info-card { background: #2a2a2a; border: 1px solid #555; border-radius: 8px; padding: 10px; color: white; display: flex; flex-direction: column; box-shadow: inset 0 0 10px rgba(0,0,0,0.5); position: relative; }
+        .info-bar-bg { width: 100%; background: #000; height: 8px; margin-top: 3px; margin-bottom: 5px; border-radius: 4px; overflow: hidden; box-shadow: inset 0 1px 3px rgba(0,0,0,0.8); }
+        .info-hp-fill { background: linear-gradient(to right, #4CAF50, #8BC34A); height: 100%; transition: width 0.2s ease-out; }
+        .info-exp-fill { background: linear-gradient(to right, #FBC02D, #FFF176); height: 100%; transition: width 0.2s ease-out; }
+        
+        /* 실시간 스킬 쿨타임 텍스트 영역 */
+        .skill-cd-display { display: flex; justify-content: space-between; font-size: 10px; margin-top: 2px; padding: 4px; background: #111; border-radius: 4px; border: 1px dashed #444; font-weight: bold;}
+
+        /* 버튼들 (파견 & 개별 강화) */
+        .btn-row { display: flex; gap: 6px; margin-top: 4px; }
+        .dispatch-btn { flex: 1; padding:6px; font-size:10px; font-weight:bold; cursor:pointer; border:none; border-radius:5px; font-family:inherit; transition:0.1s; color:white; box-shadow: 0 2px 0 rgba(0,0,0,0.3); }
+        .dispatch-btn:active { transform:translateY(2px); box-shadow:none; }
+        .char-upg-btn { flex: 1.5; background: #e91e63; color: white; border: none; padding: 6px; border-radius: 5px; font-size: 10px; font-weight: bold; cursor: pointer; font-family: inherit; box-shadow: 0 2px 0 #880e4f; user-select: none;}
+        .char-upg-btn:active { transform: translateY(2px); box-shadow: none; }
+        .char-revive-btn { flex: 1.5; background: #03a9f4; color: white; border: none; padding: 6px; border-radius: 5px; font-size: 10px; font-weight: bold; cursor: pointer; font-family: inherit; box-shadow: 0 2px 0 #01579b; animation: pulseBlue 1.5s infinite; }
+        .char-revive-btn:active { transform: translateY(2px); box-shadow: none; }
+
+        @keyframes pulseBlue { 0% { box-shadow: 0 0 0 0 rgba(3,169,244,0.7); } 70% { box-shadow: 0 0 0 5px rgba(3,169,244,0); } 100% { box-shadow: 0 0 0 0 rgba(3,169,244,0); } }
+
+        /* 메세지 로그창 */
+        #log-container { height: 130px; background-color: #0a0a0a; border-top: 2px solid #444; display: flex; flex-direction: column; }
+        #log-header { background: #1a1a1a; color: #bbb; font-size: 11px; padding: 5px; text-align: center; font-weight: bold; border-bottom: 1px solid #333; letter-spacing: 1px;}
+        #log-box { flex: 1; padding: 8px; overflow-y: auto; font-size: 11px; line-height: 1.5; display:flex; flex-direction:column; gap:4px; }
+        .log-entry { padding-bottom: 3px; border-bottom: 1px dashed #222; animation: fadeIn 0.2s; word-break: break-all; text-shadow: 1px 1px 0 #000; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateX(-5px); } to { opacity: 1; transform: translateX(0); } }
+
+        /* 메인 게임 컨테이너 */
+        #game-container { position: relative; width: 380px; height: 100%; background-color: #111; border: 3px solid #555; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; box-shadow: 0 10px 20px rgba(0,0,0,0.6); }
+        
+        /* 미니 던전 / 레이드 (오른쪽 패널) */
+        #mini-dungeon-area, #raid-dungeon-area { position:relative; flex:1; display:none; background:#2a1b38; }
+        #raid-dungeon-area { background: #1a0000; border-bottom: 3px solid #333;}
+        .lock-screen { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:20px; color:#aaa; font-weight:bold; background:#111; border-radius: 8px; }
+        
+        /* 공통 모달 UI */
+        .modal-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.85); color: white; z-index: 20; display: none; flex-direction: column; backdrop-filter: blur(4px); }
+        .modal-header { position: relative; width: 100%; text-align: center; padding: 18px 0; background: linear-gradient(to bottom, #222, #111); font-size: 18px; font-weight: bold; border-bottom: 2px solid #444; text-shadow: 2px 2px 0 #000;}
+        .close-btn { position: absolute; right: 12px; top: 12px; background-color: #f44336; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; font-family: inherit; box-shadow: 0 3px 0 #b71c1c;}
+        .close-btn:active { transform:translateY(3px); box-shadow:none; }
+        
+        /* 캐릭터 선택 창 */
+        #char-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 15px; width: 100%; box-sizing: border-box; overflow-y: auto; flex: 1; }
+        .char-card { background-color: #2c2c2c; border: 2px solid #555; border-radius: 10px; padding: 8px 4px; text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; transition: 0.2s; }
+        .char-card:hover, .char-card.selected { border-color: #ff9800; background-color: #3d3d3d; transform: scale(1.05); }
+        .char-canvas { width: 40px; height: 40px; margin-bottom: 3px; }
+        .char-name { font-weight: bold; font-size: 12px; margin-bottom: 3px; color:#fff; }
+        .char-type-badge { font-size: 10px; padding: 2px 5px; border-radius: 4px; font-weight: bold; margin-bottom: 3px; display: inline-block; }
+        .badge-warrior { background: #b71c1c; color: white; border: 1px solid #ff5252; }
+        .badge-archer { background: #1b5e20; color: white; border: 1px solid #4caf50; }
+        .badge-mage { background: #4a148c; color: white; border: 1px solid #e040fb; }
+        .badge-rogue { background: #263238; color: white; border: 1px solid #90a4ae; }
+
+        #char-preview-panel { display: flex; background: #1a1a1a; padding: 15px; border-top: 2px solid #ff9800; align-items: center; justify-content: space-between; height: 100px; box-sizing: border-box;}
+        #preview-canvas { width: 70px; height: 70px; background: #333; border-radius: 8px; border: 2px inset #555; }
+        #preview-info { flex: 1; padding: 0 15px; font-size: 13px; line-height: 1.6; text-shadow: 1px 1px 0 #000; }
+        #confirm-select-btn { background: #4CAF50; color: white; border: none; padding: 15px 12px; border-radius: 8px; font-weight: bold; cursor: pointer; opacity: 0.5; pointer-events: none; font-family: inherit;}
+        #confirm-select-btn.active { opacity: 1; pointer-events: auto; background: linear-gradient(to bottom, #ffb74d, #f57c00); box-shadow: 0 4px 0 #e65100; text-shadow: 1px 1px 0 #000;}
+
+        /* 상점 및 장비 뽑기 UI */
+        #shop-content { padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+        .shop-section-title { font-size:15px; color:#ff9800; font-weight:bold; margin-bottom:5px; border-bottom:2px solid #555; padding-bottom: 5px; margin-top: 5px;}
+        .shop-prob-text { font-size:10px; color:#ccc; margin-bottom:8px; text-align: center; background: #111; padding: 6px; border-radius: 5px; border: 1px dashed #444;}
+        .shop-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom: 10px;}
+        .eq-btn { background: #333; border: 1px solid #555; padding: 12px; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.1s; font-family: inherit; font-size: 13px; text-shadow: 1px 1px 0 #000;}
+        .eq-btn:active { transform: translateY(3px); }
+        .eq-btn.warrior { border-color: #f44336; color: #ffcdd2; background: linear-gradient(to bottom, #b71c1c, #d32f2f);}
+        .eq-btn.archer { border-color: #4CAF50; color: #c8e6c9; background: linear-gradient(to bottom, #1b5e20, #388e3c);}
+        .eq-btn.mage { border-color: #9c27b0; color: #e1bee7; background: linear-gradient(to bottom, #4a148c, #7b1fa2);}
+        .eq-btn.rogue { border-color: #90a4ae; color: #eceff1; background: linear-gradient(to bottom, #263238, #455a64);}
+
+        .shop-item { background: #2c2c2c; padding: 10px; border-radius: 8px; border: 1px solid #555; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        .shop-item button { background: linear-gradient(to bottom, #66bb6a, #388e3c); color: white; border: none; padding: 8px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 8px; font-family: inherit; font-size: 13px; box-shadow: 0 3px 0 #1b5e20; text-shadow: 1px 1px 0 #000;}
+        .shop-item button:active { transform: translateY(3px); box-shadow: none; }
+
+        /* 전투 화면 */
+        #battle-screen { position: relative; height: 350px; background-color: #87CEEB; border-bottom: 3px solid #222; transition: background-color 1s ease; overflow: hidden;}
+        #top-hud { position: absolute; top: 0; width: 100%; padding: 8px 10px; box-sizing: border-box; background: linear-gradient(to bottom, rgba(0,0,0,0.8), rgba(0,0,0,0)); color: white; display: flex; justify-content: space-between; font-size: 12px; font-weight: bold; z-index: 5; align-items: flex-start; pointer-events: none;}
+        #top-hud button { pointer-events: auto; }
+        #stage-display { font-size: 18px; color: #ffeb3b; text-shadow: 2px 2px 0 #000;}
+        #playtime-display { font-size: 11px; color: #eee; background: rgba(0,0,0,0.5); padding: 3px 6px; border-radius: 4px; margin-top: 4px; display: inline-block; border: 1px solid #555;}
+        
+        /* 캔버스 드래그 전용 옵션 */
+        canvas { display: block; position: absolute; top: 0; left: 0; cursor: pointer; touch-action: none;}
+        canvas:active { cursor: grabbing; }
+        
+        #potion-ui { position: absolute; bottom: 8px; left: 8px; font-size: 13px; font-weight: bold; z-index: 5; display: flex; gap: 5px; pointer-events: none;}
+        .potion-box { background: rgba(0,0,0,0.7); padding: 6px 10px; border-radius: 6px; color: #ff5252; border: 1px solid #555; box-shadow: 0 2px 4px rgba(0,0,0,0.5); text-shadow: 1px 1px 0 #000;}
+
+        #speed-panel { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; z-index: 5;}
+        .speed-btn { background: #444; color: white; border: 1px solid #222; font-size: 11px; padding: 6px 10px; cursor: pointer; font-family: inherit; border-radius: 4px; box-shadow: 0 2px 0 #111; pointer-events: auto;}
+        .speed-btn.active { background: #ff9800; color: #000; font-weight: bold; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5); transform: translateY(2px);}
+
+        /* 하단 UI 패널 */
+        #ui-panel { flex: 1; background: #222; padding: 12px; display: flex; flex-direction: column; gap: 10px; color: white; }
+        .stats-bar { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: bold; background: #1a1a1a; padding: 10px; border-radius: 8px; border: 1px solid #444; box-shadow: inset 0 0 10px rgba(0,0,0,0.5);}
+        
+        #party-slots-container { display: flex; gap: 6px; background: #1a1a1a; padding: 8px; border-radius: 8px; align-items: center; justify-content: space-between; border: 1px solid #444;}
+        .party-slot { width: 34px; height: 34px; background: #333; border: 1px dashed #777; border-radius: 6px; display: flex; justify-content: center; align-items: center; font-size: 11px; cursor: pointer; transition: 0.2s;}
+        .party-slot:hover { background: #444; }
+        .party-slot.locked { background: #111; border-color: #000; color: #444; cursor: not-allowed;}
+        .party-slot.active { border: 2px solid #ffeb3b; background: #4e342e;}
+        
+        .button-group { display: flex; gap: 8px; height: 48px; }
+        button.action-btn { flex: 1; font-family: inherit; font-weight: bold; font-size: 13px; border-radius: 8px; border: none; cursor: pointer; color: white; text-shadow: 1px 1px 0 #000; box-shadow: 0 4px 0 rgba(0,0,0,0.3); transition: 0.1s;}
+        button.action-btn:active { transform: translateY(4px); box-shadow: none; }
+        #change-char-btn { background: linear-gradient(to bottom, #03a9f4, #0288d1); box-shadow: 0 4px 0 #01579b; }
+        #auto-btn { background: linear-gradient(to bottom, #4CAF50, #388E3C); box-shadow: 0 4px 0 #1B5E20; }
+        #auto-btn.active { background: linear-gradient(to bottom, #f44336, #d32f2f); box-shadow: 0 4px 0 #b71c1c; }
+        #toggle-skill-btn { background: linear-gradient(to bottom, #ff9800, #f57c00); box-shadow: 0 4px 0 #e65100; max-width: 80px;}
+
+        ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: #111; border-radius: 4px;} ::-webkit-scrollbar-thumb { background: #555; border-radius: 4px; border: 1px solid #222;}
+        ::-webkit-scrollbar-thumb:hover { background: #777; }
+        
+        /* 팝업 스킬 정보 창 */
+        #skill-popup { position: absolute; bottom: 85px; right: 12px; width: 240px; background: rgba(30, 30, 30, 0.95); border: 2px solid #ff9800; border-radius: 8px; display: none; flex-direction: column; z-index: 50; box-shadow: 0 5px 15px rgba(0,0,0,0.8); backdrop-filter: blur(4px); max-height: 280px; overflow-y: auto;}
+        .skill-popup-header { background: linear-gradient(to right, #3e2723, #4e342e); padding: 8px; text-align: center; color: #ffb74d; font-weight: bold; border-bottom: 2px solid #555; font-size: 14px; position: sticky; top: 0; z-index: 10; display:flex; justify-content:space-between; align-items:center;}
+        .skill-popup-content { padding: 8px; display: flex; flex-direction: column; gap: 8px; font-size: 11px; color: #ddd; }
+    </style>
+</head>
+<body>
+
+<div id="app-wrapper">
+    <div id="left-panel" class="side-panel">
+        <div class="panel-header">
+            <span>📊 실시간 파티 정보</span>
+            <div class="panel-btn-group">
+                <button id="save-btn" class="panel-btn" onclick="saveGame(false)">💾 수동 저장</button>
+                <button id="restart-btn" class="panel-btn" onclick="resetGamePrompt()">🔄 리셋</button>
+            </div>
+        </div>
+        <div id="party-info-list"></div>
+        <div id="log-container">
+            <div id="log-header">📜 모험 알림장</div>
+            <div id="log-box"></div>
+        </div>
+    </div>
+
+    <div id="game-container">
+        
+        <div id="offline-reward-screen" class="modal-screen" style="z-index: 250; align-items:center; justify-content:center;">
+            <div style="background: linear-gradient(to bottom, #263238, #102027); border: 3px solid #ffeb3b; border-radius: 12px; padding: 30px; width: 70%; box-shadow: 0 0 40px rgba(255, 235, 59, 0.4); text-align: center; display: flex; flex-direction: column; align-items: center;">
+                <div style="font-size:32px; color:#ffeb3b; margin-bottom:15px; font-weight:bold; text-shadow: 2px 2px 0 #000;">💤 휴식 보상 도착!</div>
+                <div style="margin-bottom:20px; font-size: 14px; color: #b0bec5; line-height: 1.6;">
+                    용사님이 <span id="offline-time-text" style="color:#4dd0e1; font-weight:bold;">0분</span> 자리를 비운 동안<br>동료들이 열심히 모아온 전리품입니다.
+                </div>
+                <div style="background:#000; border: 1px solid #444; border-radius: 8px; padding: 20px; width: 90%; text-align: left; margin-bottom: 25px; box-shadow: inset 0 0 10px #000;">
+                    <div style="margin-bottom: 15px; font-size:18px;">💰 골드: <span id="offline-gold" style="color:#ffeb3b; font-weight:bold;">0</span></div>
+                    <div style="font-size:18px;">✨ 경험치: <span id="offline-exp" style="color:#4CAF50; font-weight:bold;">0</span></div>
+                </div>
+                <button id="claim-offline-btn" class="action-btn" style="background:linear-gradient(to bottom, #ff9800, #f57c00); box-shadow:0 6px 0 #e65100; padding:15px; width:90%; font-size: 18px;">감사히 받기</button>
+            </div>
+        </div>
+
+        <div id="intro-screen">
+            <div class="game-title">픽셀 방치형 RPG<br><span style="font-size:18px; color:#fff; text-shadow:none;">✨ 스킬 팝업 & 고속 스킵 에디션 ✨</span></div>
+            <div id="intro-content" style="display:flex; flex-direction:column; align-items:center;">
+                </div>
+        </div>
+
+        <div id="character-select-screen" class="modal-screen" style="z-index: 90;">
+            <div class="modal-header">
+                <span id="select-title">영웅을 선택하세요</span>
+                <button id="close-select-btn" class="close-btn" style="display: none;" onclick="document.getElementById('character-select-screen').style.display='none'">닫기</button>
+            </div>
+            <div id="char-grid"></div>
+            <div id="char-preview-panel">
+                <canvas id="preview-canvas" width="70" height="70"></canvas>
+                <div id="preview-info">캐릭터를<br>선택해주세요.</div>
+                <button id="confirm-select-btn">게임 시작</button>
+            </div>
+        </div>
+
+        <div id="shop-screen" class="modal-screen">
+            <div class="modal-header">
+                상점 (보유: <span id="shop-gold" style="color:#ffeb3b;">0</span>💰)
+                <button class="close-btn" onclick="document.getElementById('shop-screen').style.display='none'">닫기</button>
+            </div>
+            <div id="shop-content">
+                <div class="shop-section-title" style="color:#4CAF50;">🐾 조력자 펫 뽑기 (30,000 💰)</div>
+                <div class="shop-item" style="border-color:#4CAF50; background:#1b5e20;">
+                    <div style="color:#ffeb3b; font-weight:bold; font-size:15px;">🥚 신비한 알 부화</div>
+                    <div style="font-size:11px; margin: 4px 0; color:#ddd;">(공격력 & 추가 체력 & 골드 획득량 증가)</div>
+                    <button onclick="rollPet()" style="background:linear-gradient(to bottom, #81c784, #388e3c); box-shadow: 0 3px 0 #1b5e20;">30,000 💰 부화하기</button>
+                </div>
+
+                <div class="shop-section-title">🎲 직업별 전설 장비 뽑기 (9,000 💰)</div>
+                <div class="shop-prob-text">
+                    확률: <span style="color:#ffeb3b;">SSS(1%)</span> SS(4%) S(10%) A(20%) B(25%) C(25%) D(15%)<br>
+                    <span style="font-size:9px;">※ SSS 등장 시 기본 공격력 +100,000 / 체력 +50,000 부여!</span>
+                </div>
+                <div class="shop-grid">
+                    <button onclick="rollEquipment('전사')" class="eq-btn warrior">🗡️ 전사 뽑기</button>
+                    <button onclick="rollEquipment('궁수')" class="eq-btn archer">🏹 궁수 뽑기</button>
+                    <button onclick="rollEquipment('마법')" class="eq-btn mage">🔮 마법 뽑기</button>
+                    <button onclick="rollEquipment('도적')" class="eq-btn rogue">🗡️ 도적 뽑기</button>
+                </div>
+
+                <div class="shop-section-title">🛒 소모품 및 특수 상점</div>
+                <div class="shop-item" style="border-color:#ffff00; background:#4a4000;">
+                    <div style="color:#ffff00; font-weight:bold; font-size:14px;">⏩ 스테이지 고속 스킵권</div>
+                    <div style="font-size:11px; margin: 3px 0; color:#ddd;">(구매 즉시 10 스테이지를 건너뜁니다!)</div>
+                    <button onclick="buyStageSkip()" style="background:linear-gradient(to bottom, #fbc02d, #f57f17); box-shadow: 0 3px 0 #f57f17; color:#000;">10,000,000 💰 구매 (즉시사용)</button>
+                </div>
+                <div class="shop-item" style="border-color:#aa00ff; background:#311b92;">
+                    <div style="color:#e040fb; font-weight:bold; font-size:14px;">🎟️ 레이드 입장권</div>
+                    <div style="font-size:11px; margin: 3px 0; color:#ddd;">(월드 보스 레이드 입장 시 1장 소모)</div>
+                    <button onclick="buyRaidTicket()" style="background:linear-gradient(to bottom, #ab47bc, #7b1fa2); box-shadow: 0 3px 0 #4a148c;">80,000 💰 구매</button>
+                </div>
+                <div class="shop-item" style="border-color:#03a9f4; background:#1a3a4b;">
+                    <div style="color:#03a9f4; font-weight:bold; font-size:14px;">👼 기적의 부활권</div>
+                    <div style="font-size:11px; margin: 3px 0; color:#ddd;">(죽은 동료를 풀피로 부활! 누적 가능)</div>
+                    <button onclick="buyReviveTicket()" style="background:linear-gradient(to bottom, #29b6f6, #0288d1); box-shadow: 0 3px 0 #01579b;">10,500 💰 구매</button>
+                </div>
+                <div class="shop-item" style="border-color:#ff9800; background:#4e342e;">
+                    <div style="color:#ffeb3b; font-weight:bold; font-size:14px;">🎰 대박 골드 자판기</div>
+                    <div style="font-size:11px; margin: 3px 0; color:#ddd;">(22,500~75,000 랜덤 골드 당첨!)</div>
+                    <button onclick="buyVendingMachine()" style="background:linear-gradient(to bottom, #ffb74d, #f57c00); box-shadow: 0 3px 0 #e65100;">15,000 💰 투입하기</button>
+                </div>
+                <div class="shop-item">
+                    <div style="color:#ff5252; font-weight:bold; font-size:13px;">❤ HP 물약 100개</div>
+                    <div style="font-size:10px; margin: 3px 0;">(HP 50% 이하 시 최대 체력의 30% 자동 회복)</div>
+                    <button onclick="buyPotion()">3,750 💰 구매</button>
+                </div>
+                <div class="shop-item">
+                    <div style="color:#b2ebf2; font-weight:bold; font-size:13px;">⚡ 전체 공격속도 5% 향상</div>
+                    <button onclick="buyAtkSpd()"><span id="cost-atkspd">4,500</span> 💰 구매</button>
+                </div>
+                <div class="shop-item">
+                    <div style="color:#ffeb3b; font-weight:bold; font-size:13px;">💥 크리티컬 확률 3% 증가</div>
+                    <button onclick="buyCrit()"><span id="cost-crit">4,800</span> 💰 구매</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="game-over-screen" class="modal-screen" style="z-index: 200; align-items:center; justify-content:center;">
+            <div style="font-size:48px; color:#f44336; margin-bottom:10px; font-weight:bold; text-shadow: 2px 2px 0 #000, 0 0 20px red;">GAME OVER</div>
+            <div style="margin-bottom:30px; font-size: 16px; color: #ddd;">모든 파티원이 쓰러졌습니다...</div>
+            <div style="display:flex; flex-direction:column; gap: 15px; width: 80%;">
+                <button onclick="reviveAllGameContinue()" class="action-btn" style="background:linear-gradient(to bottom, #29b6f6, #0288d1); box-shadow:0 4px 0 #01579b; padding:15px;">👼 부활권 1장 소모하여 전원 부활</button>
+                <button onclick="resetGameFromGameOver()" class="action-btn" style="background:linear-gradient(to bottom, #f44336, #c62828); box-shadow:0 4px 0 #b71c1c; padding:15px;">🔄 처음부터 다시 시작 (데이터 삭제)</button>
+            </div>
+        </div>
+
+        <div id="battle-screen">
+            <div id="top-hud">
+                <div>
+                    <div id="stage-display">STAGE 1</div>
+                    <div id="playtime-display">⏱️ 00:00:00</div>
+                </div>
+                <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px;">
+                    <div id="next-companion-display" style="text-shadow: 1px 1px 0 #000;">다음 동료: 50 STAGE</div>
+                    <button id="sound-btn" onclick="toggleSound()" style="background:#444; color:white; border:1px solid #222; padding:4px 8px; border-radius:4px; cursor:pointer; font-size:10px; font-weight:bold; box-shadow: 0 2px 0 #111;">🔇 BGM</button>
+                </div>
+            </div>
+            <div id="potion-ui">
+                <div class="potion-box">❤ <span id="hud-hp-pot">100</span></div>
+                <div class="potion-box" style="color:#03a9f4; border-color:#0288d1;">🎫 <span id="hud-revive-ticket">0</span></div>
+                <div class="potion-box" style="color:#e040fb; border-color:#aa00ff;">🎟️ <span id="hud-raid-ticket">0</span></div>
+            </div>
+            <div id="speed-panel">
+                <button class="speed-btn active" onclick="setSpeed(1)">1x</button>
+                <button class="speed-btn" onclick="setSpeed(3)">3x</button>
+                <button class="speed-btn" onclick="setSpeed(4)">4x</button>
+            </div>
+            <canvas id="gameCanvas" width="380" height="350"></canvas>
+        </div>
+        
+        <div id="ui-panel">
+            <div class="stats-bar">
+                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #444; padding-bottom:6px;">
+                    <span style="font-size:16px; color:#ffeb3b; text-shadow: 1px 1px 0 #000;">💰 <span id="gold-display">0</span></span>
+                    <button class="action-btn" id="shop-btn" style="background:linear-gradient(to bottom, #ab47bc, #7b1fa2); padding:6px 12px; font-size:12px; max-width:80px; box-shadow: 0 3px 0 #4a148c;">상점 입장</button>
+                </div>
+                <div style="display:flex; justify-content:space-around; font-size:12px; color:#ccc; padding-top:4px;">
+                    <span>⚡ 파티 공속버프 <span id="global-atkspd-display" style="color:#b2ebf2;">0</span>%</span>
+                    <span>💥 파티 크리확률 <span id="global-crit-display" style="color:#ffeb3b;">0</span>%</span>
+                </div>
+            </div>
+            <div id="party-slots-container">
+                <span style="font-size:13px; font-weight:bold; color:#ff9800; text-shadow: 1px 1px 0 #000;">파티:</span>
+            </div>
+            <div class="button-group">
+                <button class="action-btn" id="change-char-btn">캐릭/동료 관리</button>
+                <button class="action-btn" id="auto-btn">자동 전투<br>OFF</button>
+                <button class="action-btn" id="toggle-skill-btn" onclick="toggleSkillPanel()">✨스킬<br>보기</button>
+            </div>
+        </div>
+
+        <div id="skill-popup">
+            <div class="skill-popup-header">
+                <span>✨ 직업별 자동 스킬 (Lv 제한)</span>
+                <button onclick="toggleSkillPanel()" style="background:transparent; border:none; color:#f44336; font-weight:bold; cursor:pointer; font-size:14px;">X</button>
+            </div>
+            <div id="skill-popup-list" class="skill-popup-content">
+                </div>
+        </div>
+    </div>
+
+    <div id="right-panel" class="side-panel" style="width: 250px;">
+        <div class="panel-header">
+            <span>🏰 미니 던전</span>
+            <span id="mini-stage-display" style="font-size:13px; color:#ffeb3b;">ROUND 1</span>
+        </div>
+        <div id="mini-lock-screen" class="lock-screen">
+            <div style="font-size:45px; margin-bottom:15px; filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));">🔒</div>
+            <div style="line-height:1.5;">70 스테이지 도달 시<br>개방됩니다.</div>
+        </div>
+        <div id="mini-dungeon-area">
+            <canvas id="miniCanvas" width="250" height="350" style="position:absolute; top:0; left:0; cursor: grab; touch-action: none;"></canvas>
+        </div>
+        <div style="padding:12px; background:#111; font-size:11px; color:#ffeb3b; font-weight:bold; text-align:center; border-top: 2px solid #333; line-height: 1.4;">
+            마우스 드래그로 캐릭터를<br>자유롭게 조종하세요!
+        </div>
+    </div>
+
+    <div id="raid-panel" class="side-panel" style="width: 270px;">
+        <div class="panel-header" style="background: linear-gradient(to right, #4a148c, #311b92);">
+            <span style="color:#e040fb;">🐉 월드 보스 레이드</span>
+            <span id="raid-stage-display" style="font-size:13px; color:#ffeb3b;">대기중</span>
+        </div>
+        <div id="raid-lock-screen" class="lock-screen">
+            <div style="font-size:45px; margin-bottom:15px; filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));">🔒</div>
+            <div style="line-height:1.5; color:#ff5252;">50 스테이지 도달 시<br>월드 레이드 개방!</div>
+        </div>
+        <div id="raid-dungeon-area">
+            <canvas id="raidCanvas" width="270" height="350" style="position:absolute; top:0; left:0;"></canvas>
+        </div>
+        <div id="raid-ui-bottom" style="display:none; padding:12px; background:#000; text-align:center; border-top: 2px solid #333;">
+            <div style="color:#ff9800; font-size:12px; margin-bottom:5px;">30초 누적 데미지</div>
+            <div id="raid-dmg-display" style="font-size:20px; color:#fff; font-weight:bold; margin-bottom:10px;">0</div>
+            <button id="raid-start-btn" onclick="startRaid()" class="action-btn" style="width:100%; background:linear-gradient(to bottom, #d32f2f, #b71c1c); box-shadow: 0 4px 0 #880e4f; padding:12px; font-size:14px;">⚔️ 30초 레이드 진입 (🎟️1장)</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 스킬 팝업 제어 ---
+    function toggleSkillPanel() {
+        const panel = document.getElementById('skill-popup');
+        panel.style.display = panel.style.display === 'flex' ? 'none' : 'flex';
+    }
+
+    // --- 숫자 포맷 (만, 억, 조 변환) ---
+    function formatNum(num) {
+        if (num >= 1e12) return (num / 1e12).toFixed(1).replace(/\.0$/, '') + '조';
+        if (num >= 1e8) return (num / 1e8).toFixed(1).replace(/\.0$/, '') + '억';
+        if (num >= 1e4) return (num / 1e4).toFixed(1).replace(/\.0$/, '') + '만';
+        return Math.floor(num).toLocaleString();
+    }
+
+    // --- 체력 계산 유틸리티 ---
+    function getCharMaxHp(char) {
+        return char.maxHp + (char.equipHp || 0) + (char.pet && char.pet.hpBonus ? char.pet.hpBonus : 0);
+    }
+
+    // --- 로그 시스템 ---
+    function addLog(text, color = "#fff") {
+        const box = document.getElementById('log-box');
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+        entry.style.color = color;
+        entry.innerText = text;
+        box.appendChild(entry);
+        box.scrollTop = box.scrollHeight;
+        if (box.childNodes.length > 50) box.removeChild(box.firstChild);
+    }
+
+    // --- 사운드 시스템 ---
+    let audioCtx = null; let isSoundOn = false; let bgmInterval = null;
+    const soundThrottle = { attack: 0, hit: 0, levelup: 0 };
+    const notes = [261.63, 329.63, 392.00, 523.25, 392.00, 329.63]; let noteIdx = 0;
+
+    function toggleSound() {
+        isSoundOn = !isSoundOn;
+        document.getElementById('sound-btn').innerText = isSoundOn ? '🔊 BGM ON' : '🔇 BGM OFF';
+        document.getElementById('sound-btn').style.background = isSoundOn ? '#4CAF50' : '#444';
+        if (isSoundOn) {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            startBGM();
+        } else { if (bgmInterval) clearInterval(bgmInterval); }
+    }
+
+    function playSound(type) {
+        if (!isSoundOn || !audioCtx) return;
+        const now = Date.now();
+        if ((type === 'attack' || type === 'hit' || type === 'levelup') && now - soundThrottle[type] < 100) return;
+        if (type === 'attack' || type === 'hit' || type === 'levelup') soundThrottle[type] = now;
+
+        let osc = audioCtx.createOscillator(); let gain = audioCtx.createGain();
+        
+        if (type === 'attack') {
+            osc.type = 'square'; osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.015, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+            osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+        } else if (type === 'crit' || type === 'skill') {
+            osc.type = 'square'; osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.04, audioCtx.currentTime); 
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+            osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.25);
+        } else if (type === 'heal') {
+            osc.type = 'sine'; osc.frequency.setValueAtTime(400, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.3);
+            gain.gain.setValueAtTime(0.05, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+        } else if (type === 'hit') {
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.2);
+            gain.gain.setValueAtTime(0.03, audioCtx.currentTime); 
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+            osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+        } else if (type === 'levelup' || type === 'miniboss' || type === 'jackpot' || type === 'revive' || type === 'offline') {
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(440, audioCtx.currentTime); osc.frequency.setValueAtTime(554, audioCtx.currentTime + 0.1); osc.frequency.setValueAtTime(659, audioCtx.currentTime + 0.2);
+            gain.gain.setValueAtTime(0.08, audioCtx.currentTime); gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.4);
+            osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+        }
+    }
+
+    function startBGM() {
+        if (bgmInterval) clearInterval(bgmInterval);
+        bgmInterval = setInterval(() => {
+            if(!isSoundOn || !audioCtx) return;
+            let osc = audioCtx.createOscillator(); let gain = audioCtx.createGain(); osc.type = 'triangle';
+            osc.frequency.setValueAtTime(notes[noteIdx], audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.02, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+            osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+            noteIdx = (noteIdx + 1) % notes.length;
+        }, 500); 
+    }
+
+    // --- 스킬 데이터 정의 ---
+    const skillUnlocks = [1, 10, 30, 50, 80, 120]; // 스킬 해금 레벨
+    const skillData = {
+        '전사': [
+            { name: '파워 스트라이크', cool: 5, mult: 3, color: '#ff5252' },
+            { name: '대지 강타', cool: 10, mult: 8, color: '#ff9800' },
+            { name: '휠윈드', cool: 15, mult: 15, color: '#e65100' },
+            { name: '검기 방출', cool: 20, mult: 30, color: '#ffeb3b' },
+            { name: '광전사의 분노', cool: 35, mult: 80, color: '#d32f2f' },
+            { name: '궁극: 엑스칼리버', cool: 60, mult: 300, color: '#ffffff' }
+        ],
+        '마법': [
+            { name: '매직 미사일', cool: 5, mult: 3, color: '#b388ff' },
+            { name: '파이어볼', cool: 10, mult: 8, color: '#ff5252' },
+            { name: '체인 라이트닝', cool: 15, mult: 15, color: '#03a9f4' },
+            { name: '아이스 노바', cool: 20, mult: 30, color: '#81d4fa' },
+            { name: '블리자드', cool: 35, mult: 80, color: '#4dd0e1' },
+            { name: '궁극: 메테오', cool: 60, mult: 300, color: '#ff5722' }
+        ],
+        '궁수': [
+            { name: '더블 샷', cool: 5, mult: 3, color: '#8bc34a' },
+            { name: '멀티 샷', cool: 10, mult: 8, color: '#4caf50' },
+            { name: '파워 샷', cool: 15, mult: 15, color: '#388e3c' },
+            { name: '독 화살', cool: 20, mult: 30, color: '#689f38' },
+            { name: '폭발 화살', cool: 35, mult: 80, color: '#ff9800' },
+            { name: '궁극: 화살비', cool: 60, mult: 300, color: '#ffeb3b' }
+        ],
+        '도적': [
+            { name: '더블 스탭', cool: 5, mult: 3, color: '#9e9e9e' },
+            { name: '쉐도우 스텝', cool: 10, mult: 8, color: '#607d8b' },
+            { name: '독 바르기', cool: 15, mult: 15, color: '#009688' },
+            { name: '환영 암살', cool: 20, mult: 30, color: '#455a64' },
+            { name: '데스 마크', cool: 35, mult: 80, color: '#263238' },
+            { name: '궁극: 그림자춤', cool: 60, mult: 300, color: '#000000' }
+        ]
+    };
+
+    function renderSkillPopup() {
+        let html = '';
+        for(let cType in skillData) {
+            html += `<div style="background:#222; border:1px solid #555; border-radius:6px; padding:6px; margin-bottom:6px;">`;
+            html += `<div style="color:${getTypeColor(cType)}; font-weight:bold; border-bottom:1px solid #444; padding-bottom:3px; margin-bottom:4px; font-size:12px;">[${cType}]</div>`;
+            skillData[cType].forEach((sk, i) => {
+                html += `<div style="display:flex; justify-content:space-between; margin-bottom:3px;">
+                            <span style="color:${sk.color};">- ${sk.name}</span>
+                            <span style="color:#aaa; font-size:9px;">Lv.${skillUnlocks[i]}</span>
+                         </div>`;
+            });
+            html += `</div>`;
+        }
+        document.getElementById('skill-popup-list').innerHTML = html;
+    }
+
+    function getTypeColor(type) {
+        if(type==='전사') return '#ff5252'; if(type==='궁수') return '#4caf50';
+        if(type==='마법') return '#e040fb'; if(type==='도적') return '#90a4ae'; return '#fff';
+    }
+
+    // --- 데이터 정의 (캐릭터, 몬스터, 배경) ---
+    const characterList = [
+        { id: 1, name: '아더', job: '기사', cType: '전사', color: '#4169E1', wp: 'sword', dmg: 100, spd: 800, skin: '#ffcc99', hp: 200, type: 'melee' },
+        { id: 2, name: '루나', job: '마법사', cType: '마법', color: '#9370DB', wp: 'wand', dmg: 100, spd: 1100, skin: '#ffe0bd', hp: 120, type: 'ranged' },
+        { id: 3, name: '카이', job: '궁수', cType: '궁수', color: '#32CD32', wp: 'bow', dmg: 100, spd: 600, skin: '#ffcc99', hp: 150, type: 'ranged' },
+        { id: 4, name: '진', job: '암살자', cType: '도적', color: '#2F4F4F', wp: 'dagger', dmg: 100, spd: 400, skin: '#e0ac69', hp: 140, type: 'melee' },
+        { id: 5, name: '브록', job: '바바리안', cType: '전사', color: '#B22222', wp: 'axe', dmg: 100, spd: 1000, skin: '#8d5524', hp: 250, type: 'melee' },
+        { id: 6, name: '세라', job: '성직자', cType: '마법', color: '#FFFACD', wp: 'wand', dmg: 100, spd: 700, skin: '#ffe0bd', hp: 160, type: 'ranged' },
+        { id: 7, name: '레온', job: '성기사', cType: '전사', color: '#FF8C00', wp: 'sword', dmg: 100, spd: 800, skin: '#ffcc99', hp: 220, type: 'melee' },
+        { id: 8, name: '마야', job: '드루이드', cType: '마법', color: '#8B008B', wp: 'wand', dmg: 100, spd: 900, skin: '#c68642', hp: 180, type: 'ranged' },
+        { id: 9, name: '헥터', job: '흑마법사', cType: '마법', color: '#4B0082', wp: 'wand', dmg: 100, spd: 1200, skin: '#f1c27d', hp: 130, type: 'ranged' },
+        { id: 10, name: '실비아', job: '발키리', cType: '전사', color: '#00CED1', wp: 'spear', dmg: 100, spd: 750, skin: '#ffe0bd', hp: 190, type: 'melee' },
+        { id: 11, name: '오르크', job: '광전사', cType: '전사', color: '#8B0000', wp: 'axe', dmg: 100, spd: 1400, skin: '#8d5524', hp: 300, type: 'melee' },
+        { id: 12, name: '님프', job: '음유시인', cType: '마법', color: '#FF69B4', wp: 'wand', dmg: 100, spd: 700, skin: '#ffe0bd', hp: 160, type: 'ranged' },
+        { id: 13, name: '제로', job: '사무라이', cType: '도적', color: '#A9A9A9', wp: 'sword', dmg: 100, spd: 850, skin: '#ffcc99', hp: 170, type: 'melee' },
+        { id: 14, name: '티탄', job: '골렘술사', cType: '전사', color: '#8B4513', wp: 'axe', dmg: 100, spd: 1800, skin: '#e0ac69', hp: 350, type: 'melee' },
+        { id: 15, name: '노바', job: '총사', cType: '궁수', color: '#000080', wp: 'bow', dmg: 100, spd: 550, skin: '#ffcc99', hp: 140, type: 'ranged' }
+    ];
+
+    function getTypeClass(type) {
+        if(type==='전사') return 'badge-warrior'; if(type==='궁수') return 'badge-archer';
+        if(type==='마법') return 'badge-mage'; if(type==='도적') return 'badge-rogue'; return '';
+    }
+
+    const mainMonsterList = [
+        { name: '초록 슬라임', color: '#4CAF50', type: 'blob' }, { name: '독거미', color: '#9c27b0', type: 'blob' },
+        { name: '동굴 박쥐', color: '#333', type: 'flyer' }, { name: '떠도는 유령', color: 'rgba(255,255,255,0.7)', type: 'flyer' },
+        { name: '고블린 정찰병', color: '#8BC34A', type: 'humanoid' }, { name: '스켈레톤 전사', color: '#fff', type: 'humanoid' },
+        { name: '오크 그런트', color: '#388E3C', type: 'humanoid' }, { name: '붉은 늑대', color: '#f44336', type: 'beast' },
+        { name: '사막 갈갈이', color: '#ffeb3b', type: 'beast' }, { name: '심연의 마검사', color: '#111', type: 'humanoid' }
+    ];
+    const bossMonsterList = [
+        { name: '👑 레드 드래곤', color: '#D32F2F', type: 'boss' }, { name: '👑 얼음 거인', color: '#03a9f4', type: 'boss' },
+        { name: '👑 타락한 군주', color: '#4a148c', type: 'boss' }, { name: '👑 데스 나이트', color: '#263238', type: 'boss' }
+    ];
+
+    const mainThemes = [
+        { sky: '#87CEEB', ground: '#795548', name: '푸른 초원' }, { sky: '#FFCC80', ground: '#D7CCC8', name: '메마른 사막' },
+        { sky: '#E0F7FA', ground: '#FAFAFA', name: '혹한의 설원' }, { sky: '#424242', ground: '#212121', name: '음산한 묘지' },
+        { sky: '#5D4037', ground: '#b71c1c', name: '불타는 화산' }, { sky: '#311B92', ground: '#1A237E', name: '끝없는 심연' } 
+    ];
+    const companionMilestones = [50, 150, 230, 350, 350]; 
+
+    // --- 게임 상태 ---
+    const canvas = document.getElementById('gameCanvas'); const ctx = canvas.getContext('2d');
+    const miniCanvas = document.getElementById('miniCanvas'); const miniCtx = miniCanvas.getContext('2d');
+    const raidCanvas = document.getElementById('raidCanvas'); const raidCtx = raidCanvas.getContext('2d');
+    
+    let stage = 1; let gold = 0; let gameSpeed = 1; 
+    let hpPotions = 100; let resTickets = 0; let raidTickets = 0; let playtime = 0; 
+    
+    let globalAtkSpdBonus = 0; let globalCritChance = 0; 
+    let atkSpdCost = 4500; let critCost = 4800;
+    
+    let maxPartySize = 1; let party = [];
+    let replacingSlotIndex = -1; let previewingCharData = null;
+
+    let isMiniDungeonUnlocked = false; let miniStage = 1;
+    let enemy = { x: 270, y: 220, config: mainMonsterList[0], hp: 100, maxHp: 100, hitTimer: 0, attackTimer: 0, dmg: 5 };
+    let miniEnemy = { x: 170, y: 220, config: bossMonsterList[0], hp: 100, maxHp: 100, hitTimer: 0, attackTimer: 0, dmg: 10 };
+    
+    // 레이드 변수
+    let isRaidUnlocked = false; let isRaidActive = false; let raidTimer = 0; let raidTotalDmg = 0;
+    let raidBoss = { x: 135, y: 140, config: bossMonsterList[0], hp: 1, maxHp: 1, hitTimer: 0 };
+    let raidProjectiles = []; let raidEffects = []; let raidTexts = []; let raidShake = 0;
+
+    let mainTexts = []; let mainEffects = []; let mainProjectiles = [];
+    let miniTexts = []; let miniEffects = []; let miniProjectiles = [];
+
+    let mainShake = 0; let miniShake = 0;
+    let isAutoAttacking = false; let lastTime = performance.now(); let isGameRunning = false; let isGameOver = false;
+
+    let draggingChar = null; let dragLoc = null;
+    let upgradeInterval = null; let upgradeTimeout = null;
+
+    // --- 타이머 시스템 ---
+    setInterval(() => { if(isGameRunning && !isGameOver) { playtime++; updatePlaytimeUI(); } }, 1000);
+    setInterval(() => { if(isGameRunning && !isGameOver) { gold += 100; updateUI(); } }, 6000);
+    setInterval(() => { if(isGameRunning && !isGameOver) saveGame(true); }, 60000); 
+
+    function formatTime(seconds) {
+        let h = Math.floor(seconds / 3600).toString().padStart(2, '0');
+        let m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
+        let s = (seconds % 60).toString().padStart(2, '0');
+        return `${h}:${m}:${s}`;
+    }
+
+    function updatePlaytimeUI() { document.getElementById('playtime-display').innerText = `⏱️ ${formatTime(playtime)}`; }
+
+    // --- 시작 화면 ---
+    function showTrueStartScreen() {
+        const introContent = document.getElementById('intro-content');
+        introContent.innerHTML = `
+            <button class="btn-new-game" style="font-size:26px; padding: 25px 60px; animation: pulseBlue 1.5s infinite;" onclick="initAudioAndCheckSave()">🎮 터치하여 게임 시작</button>
+            <div style="margin-top:20px; color:#aaa; font-size:14px;">클릭 시 모험이 시작됩니다!</div>
+        `;
+    }
+
+    window.initAudioAndCheckSave = function() {
+        if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        isSoundOn = true;
+        document.getElementById('sound-btn').innerText = '🔊 BGM ON';
+        document.getElementById('sound-btn').style.background = '#4CAF50';
+        startBGM();
+
+        checkSaveFileAndInit();
+    };
+
+    // --- 저장/불러오기 ---
+    function saveGame(silent = false) {
+        const saveData = {
+            stage, gold, hpPotions, resTickets, raidTickets, playtime, globalAtkSpdBonus, globalCritChance, atkSpdCost, critCost, party, miniStage, lastSaveTime: Date.now()
+        };
+        localStorage.setItem('pixelIdleRpgSave', JSON.stringify(saveData));
+        if(!silent) {
+            addLog('💾 수동 저장 완료', '#4CAF50');
+            const saveBtn = document.getElementById('save-btn');
+            saveBtn.innerText = "저장 완료!"; setTimeout(() => saveBtn.innerText = "💾 수동 저장", 1500);
+        }
+    }
+
+    function loadGameData() {
+        const saved = localStorage.getItem('pixelIdleRpgSave');
+        let offlineDiff = 0;
+        if(saved) {
+            try {
+                const data = JSON.parse(saved);
+                stage = data.stage || 1; gold = data.gold || 0; 
+                hpPotions = data.hpPotions !== undefined ? data.hpPotions : 100;
+                resTickets = data.resTickets || 0; raidTickets = data.raidTickets || 0; playtime = data.playtime || 0;
+                globalAtkSpdBonus = data.globalAtkSpdBonus || 0; globalCritChance = data.globalCritChance || 0;
+                atkSpdCost = data.atkSpdCost || 4500; critCost = data.critCost || 4800;
+                miniStage = data.miniStage || 1;
+                
+                party = data.party || [];
+                party.forEach((c, i) => { 
+                    if(!c.location) c.location = 'main'; 
+                    c.bonusDmg = c.bonusDmg || 0; 
+                    c.upgCost = c.upgCost || 500; // 초기화 비용 500
+                    c.upgStep = c.upgStep || 3; // 초기화 스텝 3
+                    
+                    if(c.dmg < 100) c.dmg = 100; // 과거유저 100보정
+                    
+                    if(!c.skillCooldowns) c.skillCooldowns = [0,0,0,0,0,0];
+                    if(c.equipHp === undefined) c.equipHp = 0;
+
+                    if (!c.cType) {
+                        const originalCharData = characterList.find(base => base.name === c.name || base.id === c.id);
+                        if (originalCharData) c.cType = originalCharData.cType;
+                        else c.cType = '전사'; 
+                    }
+                    if(c.x === undefined) c.x = c.location === 'main' ? 80 - (i*15) : 40 - (i*10);
+                    if(c.y === undefined) c.y = 210 + (i*5);
+                });
+                
+                if (data.lastSaveTime) {
+                    offlineDiff = Math.floor((Date.now() - data.lastSaveTime) / 1000);
+                    if (offlineDiff > 86400) offlineDiff = 86400; 
+                }
+                
+                isRaidActive = false; 
+                checkUnlocks(); updatePlaytimeUI(); addLog('💾 진행 데이터를 불러왔습니다.', '#4CAF50');
+                return offlineDiff;
+            } catch (e) {}
+        }
+        return offlineDiff;
+    }
+
+    function checkUnlocks() {
+        isMiniDungeonUnlocked = (stage >= 70);
+        if(isMiniDungeonUnlocked) {
+            document.getElementById('mini-lock-screen').style.display = 'none';
+            document.getElementById('mini-dungeon-area').style.display = 'block';
+        } else {
+            document.getElementById('mini-lock-screen').style.display = 'flex';
+            document.getElementById('mini-dungeon-area').style.display = 'none';
+        }
+
+        isRaidUnlocked = (stage >= 50);
+        if(isRaidUnlocked) {
+            document.getElementById('raid-lock-screen').style.display = 'none';
+            document.getElementById('raid-dungeon-area').style.display = 'block';
+            document.getElementById('raid-ui-bottom').style.display = 'block';
+        } else {
+            document.getElementById('raid-lock-screen').style.display = 'flex';
+            document.getElementById('raid-dungeon-area').style.display = 'none';
+            document.getElementById('raid-ui-bottom').style.display = 'none';
+        }
+    }
+
+    // --- 강화, 장비 및 펫 뽑기 로직 ---
+    window.startUpgrade = function(e, index) {
+        if(upgradeInterval) return; 
+        upgradeCharacter(index);
+        upgradeTimeout = setTimeout(() => { upgradeInterval = setInterval(() => upgradeCharacter(index), 100); }, 400); 
+    }
+    window.stopUpgrade = function() { clearTimeout(upgradeTimeout); clearInterval(upgradeInterval); upgradeInterval = null; }
+    window.addEventListener('mouseup', stopUpgrade); window.addEventListener('touchend', stopUpgrade);
+
+    window.upgradeCharacter = function(index) {
+        let char = party[index];
+        if (gold >= char.upgCost) {
+            gold -= char.upgCost; 
+            char.bonusDmg += char.upgStep; 
+            char.upgStep += 3; // 3씩 증가
+            char.upgCost += 500; // 500원씩 증가
+            playSound('levelup');
+            
+            let baseEquip = char.dmg + char.bonusDmg + (char.equipDmg || 0);
+            let petMult = char.pet ? (1 + char.pet.dmgBonus / 100) : 1;
+            let totalDmg = Math.floor(baseEquip * petMult);
+
+            let dmgEl = document.getElementById(`info-dmg-${index}`);
+            let baseEl = document.getElementById(`info-base-dmg-${index}`);
+            let btnEl = document.getElementById(`upg-btn-${index}`);
+            if(dmgEl) dmgEl.innerText = formatNum(totalDmg);
+            if(baseEl) baseEl.innerText = `(기본${formatNum(char.dmg)}+강화${formatNum(char.bonusDmg)})`;
+            if(btnEl) btnEl.innerHTML = `⚔️ 강화 (+${char.upgStep})<br>(${formatNum(char.upgCost)}💰)`;
+            updateUI();
+        } else { stopUpgrade(); } 
+    }
+
+    window.rollEquipment = function(cType) {
+        if (gold < 9000) { addLog('❌ 골드가 부족합니다.', '#f44336'); return; }
+        gold -= 9000; updateUI();
+
+        let r = Math.random() * 100;
+        let rank, dmgBonus, hpBonus;
+        if (r < 1) { rank = 'SSS'; dmgBonus = 100000; hpBonus = 50000; }
+        else if (r < 5) { rank = 'SS'; dmgBonus = 30000; hpBonus = 15000; }
+        else if (r < 15) { rank = 'S'; dmgBonus = 10000; hpBonus = 5000; }
+        else if (r < 35) { rank = 'A'; dmgBonus = 3000; hpBonus = 1500; }
+        else if (r < 60) { rank = 'B'; dmgBonus = 1000; hpBonus = 500; }
+        else if (r < 85) { rank = 'C'; dmgBonus = 300; hpBonus = 150; }
+        else { rank = 'D'; dmgBonus = 100; hpBonus = 50; }
+
+        let candidates = party.filter(c => c.cType === cType);
+        if (candidates.length === 0) {
+            let sellGold = dmgBonus * 2; gold += sellGold;
+            addLog(`📦 [${cType}] ${rank}장비 획득! (직업없어 ${formatNum(sellGold)}G 판매)`, '#aaa');
+            playSound('hit'); updateUI(); return;
+        }
+
+        let ranks = {'None':-1, 'D':0, 'C':1, 'B':2, 'A':3, 'S':4, 'SS':5, 'SSS':6};
+        let drawnVal = ranks[rank];
+        candidates.sort((a, b) => ranks[a.equipRank || 'None'] - ranks[b.equipRank || 'None']);
+        let target = candidates[0];
+        let currentVal = ranks[target.equipRank || 'None'];
+
+        if (drawnVal > currentVal) {
+            let sellMsg = "";
+            if (target.equipRank) {
+                let sellGold = target.equipDmg * 2; gold += sellGold;
+                sellMsg = ` (기존장비 ${formatNum(sellGold)}G 교환)`;
+            }
+            target.equipRank = rank; target.equipDmg = dmgBonus; target.equipHp = hpBonus;
+            target.hp += hpBonus;
+            addLog(`🎉 [${target.name}] ${rank}급 전설장비 착용!${sellMsg}`, '#ffeb3b');
+            playSound('jackpot'); renderLeftPanel(); updateUI();
+        } else {
+            let sellGold = dmgBonus * 2; gold += sellGold;
+            addLog(`♻️ [${cType}] ${rank}장비 획득! (더 좋은게 있어 ${formatNum(sellGold)}G 판매)`, '#aaa');
+            playSound('hit'); updateUI();
+        }
+    }
+
+    window.rollPet = function() {
+        if (gold < 30000) { addLog('❌ 골드가 부족합니다.', '#f44336'); return; }
+        gold -= 30000; updateUI();
+
+        let r = Math.random() * 100;
+        let rank, petName, icon, dmgBonus, goldBonus, hpBonus;
+        if (r < 1) { rank = 'SSS'; petName = '신성 드래곤'; icon = '🐲'; dmgBonus = 300; goldBonus = 50; hpBonus = 20000; }
+        else if (r < 5) { rank = 'SS'; petName = '뱀파이어 배트'; icon = '🦇'; dmgBonus = 150; goldBonus = 30; hpBonus = 10000; }
+        else if (r < 15) { rank = 'S'; petName = '꼬마 유령'; icon = '👻'; dmgBonus = 80; goldBonus = 20; hpBonus = 5000; }
+        else if (r < 35) { rank = 'A'; petName = '아기 늑대'; icon = '🐺'; dmgBonus = 40; goldBonus = 10; hpBonus = 3000; }
+        else if (r < 60) { rank = 'B'; petName = '불꽃 정령'; icon = '🔥'; dmgBonus = 20; goldBonus = 5; hpBonus = 1000; }
+        else if (r < 85) { rank = 'C'; petName = '독개구리'; icon = '🐸'; dmgBonus = 10; goldBonus = 0; hpBonus = 300; }
+        else { rank = 'D'; petName = '미니 슬라임'; icon = '💧'; dmgBonus = 5; goldBonus = 0; hpBonus = 100; }
+
+        let ranks = {'None':-1, 'D':0, 'C':1, 'B':2, 'A':3, 'S':4, 'SS':5, 'SSS':6};
+        let drawnVal = ranks[rank];
+
+        let target = party[0];
+        let minRankVal = ranks[target.pet ? target.pet.rank : 'None'];
+        for(let i=1; i<party.length; i++) {
+            let pRank = ranks[party[i].pet ? party[i].pet.rank : 'None'];
+            if(pRank < minRankVal) { minRankVal = pRank; target = party[i]; }
+        }
+
+        if (drawnVal > minRankVal) {
+            let sellMsg = "";
+            if(target.pet) {
+                let sellGold = target.pet.dmgBonus * 150; gold += sellGold;
+                sellMsg = ` (기존 펫 ${formatNum(sellGold)}G 송환)`;
+            }
+            target.pet = { rank, name: petName, icon, dmgBonus, goldBonus, hpBonus };
+            target.hp += hpBonus;
+            addLog(`🐾 [${target.name}] ${icon}${petName}(${rank}) 장착!${sellMsg}`, '#ffeb3b');
+            playSound('jackpot'); renderLeftPanel(); updateUI();
+        } else {
+            let sellGold = dmgBonus * 150; gold += sellGold;
+            addLog(`♻️ ${icon}${petName}(${rank}) 부화! (더 좋은 펫이 있어 ${formatNum(sellGold)}G 교환)`, '#aaa');
+            playSound('hit'); updateUI();
+        }
+    }
+
+    window.buyRaidTicket = function() {
+        if (gold >= 80000) { 
+            gold -= 80000; raidTickets++; 
+            addLog(`🛒 레이드 입장권 구입 완료!`, '#e040fb'); 
+            updateUI(); 
+            playSound('jackpot');
+        } else { 
+            addLog('❌ 골드가 부족합니다.', '#f44336'); 
+        }
+    }
+
+    // --- 스테이지 10 스킵 기능 ---
+    window.buyStageSkip = function() {
+        if (gold >= 10000000) {
+            gold -= 10000000;
+            stage += 10;
+            playSound('jackpot');
+            addLog(`⏩ 1,000만 골드 소모! 단숨에 ${formatNum(stage)} 스테이지로 건너뜁니다!`, '#ff9800');
+            checkUnlocks(); updatePartySlotsUI(); spawnMonster(); updateUI(); renderLeftPanel();
+        } else {
+            addLog('❌ 1,000만 골드가 필요합니다.', '#f44336');
+        }
+    }
+
+    window.reviveChar = function(index) {
+        let char = party[index];
+        if(resTickets > 0) {
+            resTickets--; char.hp = getCharMaxHp(char);
+            playSound('revive'); addLog(`👼 기적 발생! [${char.name}] 풀피로 부활!`, '#03a9f4');
+            updateUI(); renderLeftPanel(); checkGameOverStatus(); 
+        } else { addLog('❌ 부활권이 없습니다! 상점에서 구매하세요.', '#f44336'); }
+    }
+
+    function toggleDungeon(partyIndex) {
+        if(stage < 70) { alert("70 스테이지 이상 도달해야 미니 던전이 열립니다!"); return; }
+        let char = party[partyIndex];
+        if(char.hp <= 0) { addLog(`💀 쓰러진 동료는 파견할 수 없습니다.`, '#f44336'); return; }
+        
+        char.location = (char.location === 'mini') ? 'main' : 'mini';
+        if(char.location === 'mini') { char.x = 40 + Math.random()*20; char.y = 200 + Math.random()*30; } 
+        else { char.x = 80 + Math.random()*20; char.y = 200 + Math.random()*30; }
+        
+        addLog(`[${char.name}] ${char.location === 'mini' ? '미니 던전 파견! 🏃‍♂️' : '메인 필드 복귀! 🔙'}`, '#ce93d8');
+        renderLeftPanel();
+    }
+
+    // --- 월드 레이드 로직 ---
+    window.startRaid = function() {
+        if(isRaidActive) return;
+        if(raidTickets <= 0) {
+            addLog('❌ 레이드 입장권이 부족합니다! 상점에서 구매해주세요.', '#f44336'); return;
+        }
+        let aliveCount = party.filter(c => c.hp > 0).length;
+        if(aliveCount === 0) {
+            addLog('💀 생존한 파티원이 없어 레이드에 입장할 수 없습니다.', '#f44336'); return;
+        }
+
+        raidTickets--; 
+        updateUI();
+
+        isRaidActive = true;
+        raidTimer = 30.0;
+        raidTotalDmg = 0;
+        raidProjectiles = []; raidEffects = []; raidTexts = [];
+        document.getElementById('raid-start-btn').style.display = 'none';
+        playSound('miniboss');
+        addLog('🐉 월드 보스 레이드 시작! 30초간 폭딜을 넣으세요!', '#ff9800');
+    };
+
+    function endRaid() {
+        isRaidActive = false;
+        document.getElementById('raid-start-btn').style.display = 'block';
+        document.getElementById('raid-stage-display').innerText = `대기중`;
+        
+        let rewardGold = Math.floor(raidTotalDmg * 0.05); 
+        if(rewardGold > 0) {
+            gold += rewardGold;
+            addLog(`🐉 레이드 종료! 누적 피해량: ${formatNum(raidTotalDmg)}`, '#ffeb3b');
+            addLog(`🎁 레이드 보상: ${formatNum(rewardGold)}G 획득!`, '#4CAF50');
+            playSound('jackpot');
+            updateUI();
+        }
+    }
+
+    // --- 그리기 함수 ---
+    function drawCharacterModel(context, x, y, char, armAngle, scale = 1) {
+        context.save(); context.translate(x, y); context.scale(scale, scale);
+        if (char.hp <= 0 && char.maxHp) { context.translate(0, 20); context.rotate(-Math.PI / 2); context.globalAlpha = 0.5; }
+        
+        if (char.pet && char.hp > 0 && scale === 1) {
+            context.save();
+            const py = Math.sin(Date.now() / 200 + char.id) * 3 - 5;
+            context.translate(-15, py);
+            context.font = '16px Arial'; context.fillText(char.pet.icon, 0, 15);
+            context.restore();
+        }
+
+        context.fillStyle = char.skin; context.fillRect(7, 0, 16, 16); 
+        context.fillStyle = char.color; context.fillRect(5, -2, 20, 6);
+        context.fillStyle = '#000'; context.fillRect(17, 5, 2, 2); 
+        context.fillStyle = char.color; context.fillRect(6, 16, 18, 14); 
+        context.fillStyle = '#111'; context.fillRect(8, 30, 5, 10); context.fillRect(17, 30, 5, 10); 
+        
+        context.save(); context.translate(15, 18); context.rotate(armAngle);
+        context.fillStyle = char.skin; context.fillRect(0, 0, 5, 12); 
+
+        if (char.wp === 'sword' || char.wp === 'dagger') {
+            context.fillStyle = '#ddd'; context.fillRect(1, 8, 4, char.wp === 'sword' ? 24 : 14);
+            context.fillStyle = '#666'; context.fillRect(-3, 10, 11, 4);
+        } else if (char.wp === 'wand') {
+            context.fillStyle = '#8B4513'; context.fillRect(1, 5, 4, 26);
+            context.fillStyle = char.color; context.fillRect(-1, 31, 8, 8);
+        } else if (char.wp === 'bow') {
+            context.fillStyle = '#8B4513'; context.beginPath(); context.arc(2, 12, 16, -Math.PI/2, Math.PI/2); context.lineWidth = 3; context.stroke();
+        } else if (char.wp === 'axe') {
+            context.fillStyle = '#8B4513'; context.fillRect(1, 8, 4, 22); context.fillStyle = '#ddd'; context.fillRect(1, 22, 14, 10);
+        } else if (char.wp === 'spear') {
+            context.fillStyle = '#8B4513'; context.fillRect(1, 0, 4, 35); context.fillStyle = '#ddd'; context.fillRect(0, 35, 6, 12);
+        }
+        context.restore(); context.restore();
+
+        if (char.maxHp && scale === 1 && char.hp > 0) {
+            const totalMaxHp = getCharMaxHp(char);
+            const hpRatio = Math.max(0, char.hp / totalMaxHp);
+            context.fillStyle = 'rgba(0,0,0,0.8)'; context.fillRect(x + 2, y - 16, 26, 4);
+            context.fillStyle = '#4CAF50'; context.fillRect(x + 2, y - 16, 26 * hpRatio, 4);
+            const expRatio = Math.max(0, char.exp / char.maxExp);
+            context.fillStyle = 'rgba(0,0,0,0.8)'; context.fillRect(x + 2, y - 11, 26, 3);
+            context.fillStyle = '#ffeb3b'; context.fillRect(x + 2, y - 11, 26 * expRatio, 3);
+            context.fillStyle = 'white'; context.font = 'bold 9px Arial'; context.textAlign = 'center';
+            context.fillText(`Lv.${formatNum(char.level)}`, x + 15, y - 19); context.textAlign = 'left';
+        }
+    }
+
+    // --- 인트로/초기화 ---
+    function checkSaveFileAndInit() {
+        const introContent = document.getElementById('intro-content'); introContent.innerHTML = '';
+        if (localStorage.getItem('pixelIdleRpgSave')) {
+            try {
+                const raw = JSON.parse(localStorage.getItem('pixelIdleRpgSave'));
+                const leader = raw.party && raw.party.length > 0 ? raw.party[0] : null;
+                const leaderJob = leader ? (leader.cType || "알수없음") : "";
+                const leaderText = leader ? `[${leaderJob}] ${leader.name} (Lv.${formatNum(leader.level || 1)})` : "없음";
+                const saveCard = document.createElement('div'); saveCard.className = 'save-card';
+                saveCard.innerHTML = `
+                    <div style="color:#ffeb3b; font-weight:bold; font-size:20px; margin-bottom:12px; text-shadow: 1px 1px 0 #000;">💾 이어하기</div>
+                    <div style="font-size:14px; color:#ddd; margin-bottom:6px;">🚩 스테이지: ${formatNum(raw.stage || 1)}</div>
+                    <div style="font-size:14px; color:#ddd; margin-bottom:6px;">🦸 대표 영웅: ${leaderText}</div>
+                    <div style="font-size:14px; color:#ddd; margin-bottom:6px;">⏱️ 플레이: ${formatTime(raw.playtime || 0)}</div>
+                    <div style="font-size:14px; color:#ddd;">💰 골드: ${formatNum(raw.gold || 0)}</div>
+                `;
+                saveCard.onclick = () => { 
+                    let offlineSeconds = loadGameData(); 
+                    document.getElementById('intro-screen').style.display = 'none'; 
+                    if (offlineSeconds >= 60) { showOfflineRewardScreen(offlineSeconds); } 
+                    else { startGameWithData(); }
+                };
+                const delBtn = document.createElement('button'); delBtn.className = 'btn-delete-save'; delBtn.innerText = '새로 시작 (데이터 삭제)';
+                delBtn.onclick = () => {
+                    if(confirm('기존 저장 데이터가 모두 삭제됩니다. 새로 시작하시겠습니까?')) {
+                        localStorage.removeItem('pixelIdleRpgSave'); document.getElementById('intro-screen').style.display = 'none'; showCharSelect();
+                    }
+                };
+                introContent.appendChild(saveCard); introContent.appendChild(delBtn);
+            } catch(e) { localStorage.removeItem('pixelIdleRpgSave'); createStartNewGameButton(introContent); }
+        } else { createStartNewGameButton(introContent); }
+    }
+
+    function createStartNewGameButton(container) {
+        const btn = document.createElement('button'); btn.className = 'btn-new-game'; btn.innerText = '▶ 새 모험 시작하기';
+        btn.onclick = () => { document.getElementById('intro-screen').style.display = 'none'; showCharSelect(); };
+        container.appendChild(btn);
+    }
+
+    function showOfflineRewardScreen(seconds) {
+        playSound('offline');
+        document.getElementById('offline-reward-screen').style.display = 'flex';
+        document.getElementById('offline-time-text').innerText = formatTime(seconds);
+
+        let earnedGold = Math.floor(seconds / 6) * 100;
+        let earnedExp = Math.floor(seconds * stage * 0.5);
+
+        let petGoldMult = 1;
+        party.forEach(c => { if(c.pet && c.hp > 0) petGoldMult += c.pet.goldBonus / 100; });
+        earnedGold = Math.floor(earnedGold * petGoldMult);
+
+        document.getElementById('offline-gold').innerText = formatNum(earnedGold);
+        document.getElementById('offline-exp').innerText = formatNum(earnedExp);
+
+        document.getElementById('claim-offline-btn').onclick = () => {
+            gold += earnedGold;
+            party.forEach(char => {
+                if(char.hp > 0 && char.level < 500) {
+                    char.exp += earnedExp;
+                    while(char.exp >= char.maxExp && char.level < 500) {
+                        char.exp -= char.maxExp; char.level++; char.maxExp = Math.floor(char.maxExp * 1.2);
+                        char.maxHp += 20; char.hp = getCharMaxHp(char); char.dmg += 3;
+                    }
+                }
+            });
+            document.getElementById('offline-reward-screen').style.display = 'none';
+            addLog(`💤 휴식 보상 획득! (${formatNum(earnedGold)}G, ${formatNum(earnedExp)}EXP)`, '#ffeb3b');
+            startGameWithData();
+        };
+    }
+
+    function startGameWithData() {
+        document.getElementById('close-select-btn').style.display = 'block'; 
+        updatePartySlotsUI(); updateUI(); updateShopUI(); renderLeftPanel();
+        spawnMonster(); spawnMiniMonster(); isGameRunning = true; isGameOver = false; lastTime = performance.now(); 
+        requestAnimationFrame(gameLoop);
+    }
+
+    function showCharSelect() {
+        document.getElementById('select-title').innerText = '영웅을 선택하세요'; document.getElementById('character-select-screen').style.display = 'flex';
+        document.getElementById('close-select-btn').style.display = 'none'; 
+    }
+
+    function resetGamePrompt() {
+        if(confirm("정말 게임을 처음부터 다시 시작하시겠습니까?\n모든 데이터가 초기화됩니다.")) {
+            resetGameCore(); showCharSelect();
+        }
+    }
+
+    function resetGameFromGameOver() {
+        document.getElementById('game-over-screen').style.display = 'none';
+        resetGameCore(); showCharSelect();
+    }
+
+    function resetGameCore() {
+        isGameRunning = false; isGameOver = false;
+        stage = 1; miniStage = 1; gold = 0; hpPotions = 100; resTickets = 0; raidTickets = 0; playtime = 0;
+        globalAtkSpdBonus = 0; globalCritChance = 0; atkSpdCost = 4500; critCost = 4800;
+        party = []; replacingSlotIndex = -1; mainTexts = []; mainEffects = []; mainProjectiles = []; miniTexts=[]; miniEffects=[]; miniProjectiles=[];
+        localStorage.removeItem('pixelIdleRpgSave'); document.getElementById('log-box').innerHTML = '';
+        
+        checkUnlocks(); updatePartySlotsUI(); renderLeftPanel(); updateUI(); updateShopUI(); spawnMonster();
+        isAutoAttacking = false; document.getElementById('auto-btn').innerHTML = '자동 전투<br>OFF'; document.getElementById('auto-btn').classList.remove('active');
+        document.getElementById('confirm-select-btn').classList.remove('active'); document.getElementById('preview-info').innerHTML = "캐릭터를<br>선택해주세요.";
+        document.getElementById('preview-canvas').getContext('2d').clearRect(0,0,70,70); document.querySelectorAll('.char-card').forEach(el => el.classList.remove('selected'));
+    }
+
+    function init() {
+        showTrueStartScreen(); 
+        renderSkillPopup(); 
+        const charGrid = document.getElementById('char-grid');
+        characterList.forEach(c => {
+            const card = document.createElement('div'); card.className = 'char-card';
+            const miniCvs = document.createElement('canvas'); miniCvs.className = 'char-canvas'; miniCvs.width = 40; miniCvs.height = 40;
+            drawCharacterModel(miniCvs.getContext('2d'), 5, 5, c, 0); 
+            card.innerHTML = `<span class="char-type-badge ${getTypeClass(c.cType)}">${c.cType}</span><div class="char-name">${c.name}</div><div class="char-job">[${c.job}]</div>`;
+            card.prepend(miniCvs); 
+            card.addEventListener('click', () => {
+                document.querySelectorAll('.char-card').forEach(el => el.classList.remove('selected'));
+                card.classList.add('selected'); previewCharacter(c);
+            });
+            charGrid.appendChild(card);
+        });
+        setupDragEvents();
+    }
+
+    function previewCharacter(charData) {
+        previewingCharData = charData;
+        const pCtx = document.getElementById('preview-canvas').getContext('2d'); pCtx.clearRect(0, 0, 70, 70);
+        drawCharacterModel(pCtx, 15, 10, charData, 0, 1.5);
+        document.getElementById('preview-info').innerHTML = `<strong style="color:#ffeb3b; font-size:15px;">[${charData.cType}] ${charData.name}</strong><br>⚔️ 공격력: ${charData.dmg}<br>❤ 체력: ${charData.hp}`;
+        const btn = document.getElementById('confirm-select-btn'); btn.classList.add('active'); btn.onclick = () => confirmSelection();
+    }
+
+    function confirmSelection() {
+        if(!previewingCharData) return;
+        let pIndex = replacingSlotIndex === -1 ? party.length : replacingSlotIndex;
+        const newChar = { 
+            ...previewingCharData, maxHp: previewingCharData.hp, 
+            level: 1, exp: 0, maxExp: 100, attackTimer: 0, cooldown: 0, 
+            location: 'main', bonusDmg: 0, upgCost: 500, upgStep: 3, equipHp: 0,
+            skillCooldowns: [0,0,0,0,0,0], 
+            x: 80 - (pIndex*15) + Math.random()*10, y: 210 + (pIndex*5) + Math.random()*10
+        };
+        newChar.dmg = 100; // 모든 캐릭터 공격력 100으로 시작
+        
+        if (replacingSlotIndex === -1) { party.push(newChar); addLog(`👋 [${newChar.name}] 합류!`, '#03a9f4'); } 
+        else { party[replacingSlotIndex] = newChar; addLog(`🔄 [${newChar.name}] 교체 투입!`, '#03a9f4'); }
+        document.getElementById('character-select-screen').style.display = 'none'; startGameWithData();
+    }
+
+    // --- 실시간 스킬 UI 렌더링 ---
+    function updateDynamicUI() {
+        party.forEach((char, i) => {
+            let cdEl = document.getElementById(`skill-cd-text-${i}`);
+            if (cdEl && char.skillCooldowns && char.hp > 0) {
+                let skills = skillData[char.cType || '전사'];
+                let html = skills.map((sk, s) => {
+                    if (char.level < skillUnlocks[s]) return `<span style="color:#555">🔒</span>`;
+                    let cd = char.skillCooldowns[s];
+                    if (cd > 0) return `<span style="color:#f44336">${Math.ceil(cd)}s</span>`;
+                    return `<span style="color:#4CAF50">ON</span>`;
+                }).join(' | ');
+                cdEl.innerHTML = html;
+            } else if (cdEl && char.hp <= 0) {
+                cdEl.innerHTML = `<span style="color:#f44336">기절 상태</span>`;
+            }
+        });
+    }
+
+    // --- 전체 UI 업데이트 ---
+    function renderLeftPanel() {
+        const list = document.getElementById('party-info-list'); list.innerHTML = '';
+        party.forEach((char, i) => {
+            let baseEquip = char.dmg + char.bonusDmg + (char.equipDmg || 0);
+            let petMult = char.pet ? (1 + char.pet.dmgBonus / 100) : 1;
+            let totalDmg = Math.floor(baseEquip * petMult);
+            let totalMaxHp = getCharMaxHp(char);
+
+            let dispatchBtnHtml = '';
+            if (stage >= 70) {
+                if (char.location === 'mini') dispatchBtnHtml = `<button class="dispatch-btn" style="background:linear-gradient(to bottom, #f44336, #c62828);" onclick="toggleDungeon(${i})">🔙 미니 복귀</button>`;
+                else dispatchBtnHtml = `<button class="dispatch-btn" style="background:linear-gradient(to bottom, #ab47bc, #7b1fa2);" onclick="toggleDungeon(${i})">➡️ 미니 파견</button>`;
+            }
+
+            let actionBtnHtml = char.hp <= 0 
+                ? `<button class="char-revive-btn" onclick="reviveChar(${i})">👼 부활 (권 1장)</button>`
+                : `<button id="upg-btn-${i}" class="char-upg-btn" onmousedown="startUpgrade(event, ${i})" onmouseup="stopUpgrade()" onmouseleave="stopUpgrade()" ontouchstart="startUpgrade(event, ${i})" ontouchend="stopUpgrade()" ontouchcancel="stopUpgrade()">⚔️ 강화 (+${char.upgStep||3})<br>(${formatNum(char.upgCost)}💰)</button>`;
+
+            let equipHtml = char.equipRank 
+                ? `<div style="font-size:11px; color:#ffeb3b; margin-bottom:3px; border:1px dashed #ff9800; padding:4px; border-radius:4px; background:#4e342e; text-align:center;">🛡️ [${char.equipRank}] ${char.cType}장비 (공+${formatNum(char.equipDmg)}, 체+${formatNum(char.equipHp||0)})</div>` 
+                : `<div style="font-size:10px; color:#777; margin-bottom:3px; border:1px dashed #444; padding:4px; border-radius:4px; text-align:center;">🛡️ 장비 없음</div>`;
+
+            let petHtml = char.pet 
+                ? `<div style="font-size:11px; color:#81c784; margin-bottom:5px; border:1px dashed #4CAF50; padding:4px; border-radius:4px; background:#1b5e20; text-align:center;">${char.pet.icon} [${char.pet.rank}] ${char.pet.name} (공+${char.pet.dmgBonus}%, 체+${formatNum(char.pet.hpBonus||0)})</div>` 
+                : ``;
+
+            let safeCType = char.cType || "알수없음";
+
+            list.innerHTML += `
+                <div class="info-card" style="${char.hp <= 0 ? 'opacity:0.6; filter:grayscale(0.5);' : ''}">
+                    <div style="display:flex; justify-content:space-between; margin-bottom:5px; border-bottom:1px solid #444; padding-bottom:4px; align-items:center;">
+                        <span style="font-weight:bold; color:${char.color}; text-shadow:1px 1px 0 #000; font-size:12px;">
+                            <span class="char-type-badge ${getTypeClass(safeCType)}" style="font-size:9px;">${safeCType}</span>
+                            ${char.name} ${char.hp<=0?'💀':''}
+                        </span>
+                        <span style="font-size:12px; color:#ffeb3b; font-weight:bold; text-shadow:1px 1px 0 #000;" id="info-lvl-${i}">Lv.${formatNum(char.level)}</span>
+                    </div>
+                    <div style="font-size:11px; margin-bottom:4px; font-weight:bold;">
+                        ⚔️ 공격: <span id="info-dmg-${i}" style="color:#ff9800">${formatNum(totalDmg)}</span> <span id="info-base-dmg-${i}" style="color:#aaa; font-size:9px;">(기본${formatNum(char.dmg)}+강화${formatNum(char.bonusDmg)})</span>
+                    </div>
+                    ${equipHtml}
+                    ${petHtml}
+                    <div class="skill-cd-display" id="skill-cd-text-${i}"></div>
+                    <div style="font-size:11px; margin-bottom:2px; display:flex; justify-content:space-between;"><span>❤ HP:</span> <span><span id="info-hp-${i}">${formatNum(char.hp)}</span> / ${formatNum(totalMaxHp)}</span></div>
+                    <div class="info-bar-bg"><div id="info-hp-bar-${i}" class="info-hp-fill" style="width:${Math.max(0, char.hp/totalMaxHp)*100}%;"></div></div>
+                    <div style="font-size:11px; margin-bottom:2px; display:flex; justify-content:space-between;"><span>✨ EXP:</span> <span><span id="info-exp-${i}">${formatNum(char.exp)}</span> / ${formatNum(char.maxExp)}</span></div>
+                    <div class="info-bar-bg"><div id="info-exp-bar-${i}" class="info-exp-fill" style="width:${Math.max(0, char.exp/char.maxExp)*100}%;"></div></div>
+                    <div class="btn-row">
+                        ${actionBtnHtml}
+                        ${dispatchBtnHtml}
+                    </div>
+                </div>
+            `;
+        });
+        updateDynamicUI(); 
+    }
+
+    function updatePartySlotsUI() {
+        const container = document.getElementById('party-slots-container');
+        while (container.childNodes.length > 2) container.removeChild(container.lastChild); 
+        let allowedSlots = 1; companionMilestones.forEach(m => { if(stage >= m) allowedSlots++; });
+        maxPartySize = Math.min(6, allowedSlots);
+        for (let i = 0; i < 6; i++) {
+            const slot = document.createElement('div'); slot.className = 'party-slot';
+            if (i < maxPartySize) {
+                if (party[i]) { slot.classList.add('active'); slot.innerText = party[i].name.substring(0, 2); } 
+                else { slot.innerText = '+'; slot.style.color="#ffeb3b"; slot.style.fontSize="16px"; }
+                slot.onclick = () => {
+                    replacingSlotIndex = party[i] ? i : party.length;
+                    document.getElementById('select-title').innerText = replacingSlotIndex === 0 ? '메인 영웅 변경' : '동료 추가/변경';
+                    document.getElementById('confirm-select-btn').classList.remove('active'); document.getElementById('preview-info').innerHTML = "캐릭터를<br>선택해주세요.";
+                    document.getElementById('preview-canvas').getContext('2d').clearRect(0,0,70,70); previewingCharData = null;
+                    document.querySelectorAll('.char-card').forEach(el => el.classList.remove('selected'));
+                    document.getElementById('character-select-screen').style.display = 'flex';
+                };
+            } else { slot.classList.add('locked'); slot.innerText = '🔒'; }
+            container.appendChild(slot);
+        }
+        let nextM = companionMilestones.find(m => m > stage);
+        document.getElementById('next-companion-display').innerText = nextM ? `다음 동료: ${nextM} STAGE` : '최대 파티 달성 완료!';
+    }
+
+    // --- 상점 시스템 ---
+    document.getElementById('shop-btn').onclick = () => { document.getElementById('shop-gold').innerText = formatNum(gold); updateShopUI(); document.getElementById('shop-screen').style.display = 'flex'; };
+
+    function updateShopUI() {
+        document.getElementById('cost-atkspd').innerText = formatNum(atkSpdCost);
+        document.getElementById('cost-crit').innerText = formatNum(critCost);
+        const shopGoldEl = document.getElementById('shop-gold'); if(shopGoldEl) shopGoldEl.innerText = formatNum(gold);
+    }
+
+    function updateUI() {
+        document.getElementById('gold-display').innerText = formatNum(gold); 
+        updateShopUI();
+        document.getElementById('global-atkspd-display').innerText = globalAtkSpdBonus;
+        document.getElementById('global-crit-display').innerText = globalCritChance;
+        document.getElementById('hud-hp-pot').innerText = formatNum(hpPotions);
+        document.getElementById('hud-revive-ticket').innerText = formatNum(resTickets);
+        document.getElementById('hud-raid-ticket').innerText = formatNum(raidTickets);
+        
+        let themeIdx = Math.floor((stage - 1) / 10) % mainThemes.length;
+        document.getElementById('stage-display').innerText = (stage % 20 === 0) ? `BOSS STAGE ${formatNum(stage)}` : `STAGE ${formatNum(stage)} [${mainThemes[themeIdx].name}]`;
+        document.getElementById('mini-stage-display').innerText = `ROUND ${formatNum(miniStage)}`;
+    }
+
+    function buyReviveTicket() {
+        if (gold >= 10500) { gold -= 10500; resTickets++; addLog(`🛒 기적의 부활권 구입 완료!`, '#03a9f4'); updateUI(); renderLeftPanel(); } 
+        else { addLog('❌ 골드가 부족합니다.', '#f44336'); }
+    }
+    function buyVendingMachine() {
+        if (gold >= 15000) {
+            gold -= 15000; let reward = Math.floor(Math.random() * 52501) + 22500; gold += reward;
+            playSound('jackpot'); addLog(`🎰 [자판기] 투입 ➔ ${formatNum(reward)}G 당첨!`, '#ffeb3b'); updateUI();
+        } else { addLog('❌ 골드가 부족합니다.', '#f44336'); }
+    }
+    function buyPotion() { 
+        if (gold >= 3750) { gold -= 3750; hpPotions += 100; addLog(`🛒 물약 100개 구입`, '#4CAF50'); updateUI(); } 
+        else { addLog('❌ 골드가 부족합니다.', '#f44336'); }
+    }
+    function buyAtkSpd() { 
+        if (gold >= atkSpdCost) { 
+            gold -= atkSpdCost; globalAtkSpdBonus = Math.min(80, globalAtkSpdBonus + 5); atkSpdCost += 900; 
+            addLog(`🛒 전체 공속 5% 증가!`, '#b2ebf2'); updateUI(); renderLeftPanel(); 
+        } else { addLog('❌ 골드가 부족합니다.', '#f44336'); }
+    }
+    function buyCrit() { 
+        if (gold >= critCost) { 
+            gold -= critCost; globalCritChance += 3; critCost += 900; 
+            addLog(`🛒 크리티컬 3% 증가!`, '#ffeb3b'); updateUI(); renderLeftPanel(); 
+        } else { addLog('❌ 골드가 부족합니다.', '#f44336'); }
+    }
+    function setSpeed(s) { gameSpeed = s; document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active')); event.target.classList.add('active'); }
+
+    // --- 전투 및 몬스터 ---
+    function spawnMonster() {
+        const isBoss = (stage % 20 === 0);
+        enemy.config = isBoss ? bossMonsterList[(stage / 20 - 1) % bossMonsterList.length] : mainMonsterList[Math.floor(Math.random() * mainMonsterList.length)];
+        enemy.maxHp = Math.floor(100 * Math.pow(1.15, stage - 1)) * (isBoss ? 2.5 : 1);
+        enemy.hp = enemy.maxHp; enemy.dmg = Math.floor(5 + (stage * 1.5)); enemy.hitTimer = 0; enemy.x = 270; 
+    }
+
+    function spawnMiniMonster() {
+        const bossIdx = Math.floor((miniStage - 1) / 10) % bossMonsterList.length;
+        miniEnemy.config = bossMonsterList[bossIdx];
+        miniEnemy.maxHp = 20000 * Math.pow(1.2, miniStage - 1);
+        miniEnemy.hp = miniEnemy.maxHp; miniEnemy.dmg = Math.floor(100 + (miniStage * 12)); miniEnemy.hitTimer = 0; miniEnemy.x = 170; 
+    }
+
+    function gainExp(amount) {
+        party.forEach((char, idx) => {
+            if (char.hp <= 0 || char.level >= 500) return;
+            char.exp += amount;
+            while(char.exp >= char.maxExp && char.level < 500) {
+                char.exp -= char.maxExp; char.level++; char.maxExp = Math.floor(char.maxExp * 1.2);
+                char.maxHp += 20; char.hp = getCharMaxHp(char); char.dmg += 3; 
+                playSound('levelup'); addLog(`🌟 [${char.name}] 레벨업! (Lv.${formatNum(char.level)})`, '#ffeb3b');
+                let targetTexts = char.location === 'mini' ? miniTexts : mainTexts;
+                targetTexts.push({ x: char.x, y: char.y - 40, text: `LEVEL UP!`, life: 50, color: '#ffeb3b' });
+            }
+        });
+    }
+
+    document.getElementById('auto-btn').addEventListener('click', function() {
+        isAutoAttacking = !isAutoAttacking;
+        this.innerHTML = isAutoAttacking ? '자동 전투<br>ON' : '자동 전투<br>OFF';
+        this.classList.toggle('active');
+    });
+
+    // --- 완벽 좌표 보정 드래그 시스템 ---
+    function getEvtPos(e, cvs) {
+        let rect = cvs.getBoundingClientRect();
+        let clientX = e.clientX; let clientY = e.clientY;
+        if(e.touches && e.touches.length > 0) {
+            clientX = e.touches[0].clientX; clientY = e.touches[0].clientY;
+        }
+        let scaleX = cvs.width / rect.width;
+        let scaleY = cvs.height / rect.height;
+        return { mx: (clientX - rect.left) * scaleX, my: (clientY - rect.top) * scaleY };
+    }
+
+    function getCharUnderPointer(mx, my, loc) {
+        let aliveParty = party.filter(c => c.location === loc && c.hp > 0);
+        for(let i = aliveParty.length - 1; i >= 0; i--) {
+            let c = aliveParty[i];
+            if (mx >= c.x - 20 && mx <= c.x + 50 && my >= c.y - 20 && my <= c.y + 60) return c;
+        }
+        return null;
+    }
+
+    function setupDragEvents() {
+        const setupForCanvas = (cvs, loc) => {
+            cvs.addEventListener('mousedown', (e) => handlePointerDown(e, cvs, loc));
+            cvs.addEventListener('touchstart', (e) => handlePointerDown(e, cvs, loc), {passive: false});
+        };
+        setupForCanvas(canvas, 'main'); 
+        setupForCanvas(miniCanvas, 'mini');
+        
+        document.addEventListener('mousemove', handlePointerMove);
+        document.addEventListener('touchmove', handlePointerMove, {passive: false});
+        document.addEventListener('mouseup', handlePointerUp);
+        document.addEventListener('touchend', handlePointerUp);
+    }
+
+    function handlePointerDown(e, cvs, loc) {
+        if(isGameOver) return;
+        let {mx, my} = getEvtPos(e, cvs);
+        let clickedChar = getCharUnderPointer(mx, my, loc);
+        if (clickedChar) { draggingChar = clickedChar; dragLoc = loc; } 
+        else { manualAttack(loc); }
+    }
+
+    function handlePointerMove(e) {
+        if (!draggingChar) return;
+        e.preventDefault(); 
+        let cvs = dragLoc === 'main' ? canvas : miniCanvas;
+        let {mx, my} = getEvtPos(e, cvs);
+        
+        draggingChar.x = Math.max(10, Math.min(cvs.width - 40, mx - 15));
+        draggingChar.y = Math.max(80, Math.min(cvs.height - 45, my - 15));
+    }
+
+    function handlePointerUp() { draggingChar = null; dragLoc = null; }
+
+    function manualAttack(loc) { 
+        let aliveParty = party.filter(c => c.hp > 0 && c.location === loc); 
+        if(aliveParty.length > 0) {
+            let attacker = aliveParty[Math.floor(Math.random() * aliveParty.length)];
+            if(attacker.cooldown <= 0) performAttack(attacker, loc); 
+        }
+    }
+
+    function performAttack(char, loc) {
+        char.attackTimer = 20;
+        char.cooldown = Math.max(100, char.spd * (1 - Math.min(globalAtkSpdBonus, 80) / 100)); 
+        
+        let baseEquip = char.dmg + char.bonusDmg + (char.equipDmg || 0);
+        let petMult = char.pet ? (1 + char.pet.dmgBonus / 100) : 1;
+        let totalDmg = Math.floor(baseEquip * petMult);
+        
+        let isCrit = (Math.random() * 100) < globalCritChance;
+        if(isCrit) totalDmg = Math.floor(totalDmg * 2); 
+
+        playSound(isCrit ? 'crit' : 'attack');
+        if(isCrit) { if(loc === 'main') mainShake = 8; else miniShake = 8; }
+
+        let projArray = loc === 'mini' ? miniProjectiles : mainProjectiles;
+        if(char.type === 'ranged') {
+            projArray.push({ x: char.x + 20, y: char.y + 10, speed: 8, dmg: totalDmg, wp: char.wp, color: char.color, life: 30, isCrit: isCrit, loc: loc });
+        } else { applyDamageToEnemy(totalDmg, char, isCrit, loc); }
+    }
+
+    function performSkill(char, loc, skill, skillIdx) {
+        char.skillCooldowns[skillIdx] = skill.cool;
+        char.attackTimer = 35; 
+        playSound('skill');
+        
+        let baseEquip = char.dmg + char.bonusDmg + (char.equipDmg || 0);
+        let petMult = char.pet ? (1 + char.pet.dmgBonus / 100) : 1;
+        let totalDmg = Math.floor(baseEquip * petMult * skill.mult);
+        
+        let isCrit = (Math.random() * 100) < globalCritChance;
+        if(isCrit) totalDmg = Math.floor(totalDmg * 2); 
+        
+        if(loc === 'main') mainShake = 15; else miniShake = 15;
+
+        let targetEnemy = loc === 'main' ? enemy : miniEnemy;
+        let tTexts = loc === 'main' ? mainTexts : miniTexts;
+        let projArray = loc === 'main' ? mainProjectiles : miniProjectiles;
+
+        tTexts.push({ x: targetEnemy.x - 60, y: targetEnemy.y - 60, text: `✨${skill.name}✨`, life: 50, color: skill.color, isSkill: true });
+        projArray.push({ x: char.x + 20, y: char.y, speed: 12, dmg: totalDmg, wp: 'skill', color: skill.color, life: 40, isCrit: isCrit, loc: loc, isSkillEffect: true });
+    }
+
+    function applyDamageToEnemy(dmg, sourceChar, isCrit, loc) {
+        let targetEnemy = loc === 'mini' ? miniEnemy : enemy;
+        let tTexts = loc === 'mini' ? miniTexts : mainTexts;
+        let tEffects = loc === 'mini' ? miniEffects : mainEffects;
+        let cvsWidth = loc === 'mini' ? miniCanvas.width : canvas.width;
+        
+        targetEnemy.hp -= dmg; if(targetEnemy.hp < 0) targetEnemy.hp = 0;
+        targetEnemy.hitTimer = 10; playSound('hit');
+        
+        const textColor = isCrit ? '#ffeb3b' : '#fff';
+        const textStr = isCrit ? `CRIT -${formatNum(dmg)}` : `-${formatNum(dmg)}`;
+        
+        let textX = targetEnemy.x + 15;
+        if(textStr.includes('CRIT')) textX = Math.min(textX, cvsWidth - 90);
+        else textX = Math.min(textX, cvsWidth - 40);
+
+        tTexts.push({ x: textX, y: targetEnemy.y - 20 + (Math.random()*10), text: textStr, life: 30, color: textColor });
+        
+        const cColor = sourceChar ? sourceChar.color : '#fff'; const wType = sourceChar ? sourceChar.wp : 'sword';
+        if (wType === 'sword' || wType === 'dagger' || wType === 'spear') tEffects.push({ x: targetEnemy.x + 15, y: targetEnemy.y + 15, type: 'slash', color: textColor, life: 15, size: 4 });
+        else if (wType === 'axe') tEffects.push({ x: targetEnemy.x + 15, y: targetEnemy.y + 15, type: 'impact', color: '#F44336', life: 15, size: 3 });
+        else tEffects.push({ x: targetEnemy.x + 15, y: targetEnemy.y + 15, type: 'hit', color: cColor, life: 15, size: 4 });
+
+        if (targetEnemy.hp <= 0) {
+            let petGoldMult = 1;
+            party.forEach(c => { if(c.pet && c.hp > 0) petGoldMult += c.pet.goldBonus / 100; });
+
+            if (loc === 'main') {
+                let rGold = Math.floor(((stage % 20 === 0) ? (Math.floor(Math.random() * 1001) + 500) : (110 + stage * 2)) * petGoldMult);
+                gold += rGold; gainExp(25 + stage * 5); 
+                addLog(`⚔️ ${stage % 20 === 0 ? '보스' : '몬스터'} 처치! ${formatNum(rGold)}G 획득`, '#a5d6a7');
+                stage++; checkUnlocks(); updatePartySlotsUI(); spawnMonster(); updateUI(); renderLeftPanel();
+            } else {
+                let rGold = Math.floor((Math.floor(Math.random() * 8001) + 2000) * petGoldMult);
+                gold += rGold; gainExp(200 + miniStage * 50); miniStage++;
+                playSound('miniboss'); addLog(`🏰 미니보스 처치! ${formatNum(rGold)}G 대박!`, '#ce93d8');
+                tTexts.push({ x: 100, y: 100, text: `+${formatNum(rGold)} GOLD!`, life: 60, color: '#ffeb3b' });
+                spawnMiniMonster(); updateUI();
+            }
+        }
+    }
+
+    // --- 렌더링 및 메인 루프 ---
+    function drawDetailedMonster(ctx, tEnemy, isRaid = false) {
+        if(!tEnemy || !tEnemy.config) return;
+        const m = tEnemy.config; ctx.save(); ctx.translate(tEnemy.x, tEnemy.y);
+        if (tEnemy.hitTimer > 0) { tEnemy.hitTimer -= 16/16; ctx.globalAlpha = 0.5; ctx.fillStyle = 'red'; } else { ctx.fillStyle = m.color; }
+        
+        const isBoss = m.type === 'boss';
+        const s = (isBoss || isRaid) ? 2.5 : 1; 
+        if (tEnemy.attackTimer > 0) ctx.rotate(-0.1); 
+
+        if (m.type === 'blob') {
+            ctx.beginPath(); ctx.arc(15*s, 30*s, 15*s, 0, Math.PI*2); ctx.fill(); ctx.fillRect(0, 30*s, 30*s, 10*s);
+            ctx.fillStyle = '#000'; ctx.fillRect(8*s, 25*s, 3*s, 3*s); ctx.fillRect(20*s, 25*s, 3*s, 3*s);
+        } else if (m.type === 'humanoid' || isBoss || isRaid) {
+            ctx.fillRect(5*s, 0, 20*s, 20*s); ctx.fillRect(2*s, 20*s, 26*s, 15*s); 
+            ctx.fillStyle = '#111'; ctx.fillRect(5*s, 35*s, 8*s, 10*s); ctx.fillRect(17*s, 35*s, 8*s, 10*s); 
+            ctx.fillStyle = (isBoss || isRaid) ? '#ffeb3b' : '#000'; ctx.fillRect(8*s, 8*s, 4*s, 4*s); ctx.fillRect(18*s, 8*s, 4*s, 4*s);
+            if(isBoss || isRaid) { ctx.fillStyle = '#fff'; ctx.fillRect(0, -10, 5, 15); ctx.fillRect(35*s, -10, 5, 15); }
+        } else if (m.type === 'flyer') {
+            const floatY = Math.sin(Date.now() / 200) * 5; ctx.translate(0, floatY - 10);
+            ctx.beginPath(); ctx.arc(15*s, 15*s, 15*s, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.moveTo(0, 30*s); ctx.lineTo(15*s, 45*s); ctx.lineTo(30*s, 30*s); ctx.fill();
+            ctx.fillStyle = '#f00'; ctx.fillRect(8*s, 10*s, 3*s, 3*s); ctx.fillRect(20*s, 10*s, 3*s, 3*s);
+        } else {
+            ctx.fillRect(0, 15*s, 30*s, 15*s); ctx.fillRect(-10*s, 5*s, 15*s, 15*s); 
+            ctx.fillStyle = '#111'; ctx.fillRect(2*s, 30*s, 4*s, 10*s); ctx.fillRect(24*s, 30*s, 4*s, 10*s);
+            ctx.fillStyle = '#f00'; ctx.fillRect(-5*s, 10*s, 3*s, 3*s);
+        }
+        ctx.restore();
+        const w = 30 * s; ctx.fillStyle = 'black'; ctx.font = 'bold 12px Courier New'; ctx.textAlign = 'center';
+        ctx.fillText(m.name, tEnemy.x + (w/2), tEnemy.y - 15);
+        
+        if(!isRaid) {
+            const hpBarW = 60 * s; const hpRatio = Math.max(0, tEnemy.hp / tEnemy.maxHp);
+            ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(tEnemy.x + (w/2) - (hpBarW/2), tEnemy.y - 10, hpBarW, 8);
+            ctx.fillStyle = '#F44336'; ctx.fillRect(tEnemy.x + (w/2) - (hpBarW/2), tEnemy.y - 10, hpBarW * hpRatio, 8);
+            ctx.fillStyle = 'white'; ctx.font = '10px Courier New'; ctx.fillText(`${formatNum(tEnemy.hp)}/${formatNum(tEnemy.maxHp)}`, tEnemy.x + (w/2), tEnemy.y - 1); ctx.textAlign = 'left';
+        } else {
+            ctx.fillStyle = '#ff0000'; ctx.font = 'bold 14px Courier New';
+            ctx.fillText("∞ INFINITE", tEnemy.x + (w/2), tEnemy.y - 2); ctx.textAlign = 'left';
+        }
+    }
+
+    function processCombatLoop(dt, loc) {
+        let tEnemy = loc === 'main' ? enemy : miniEnemy; let tTexts = loc === 'main' ? mainTexts : miniTexts;
+        let tProjectiles = loc === 'main' ? mainProjectiles : miniProjectiles; let tEffects = loc === 'main' ? mainEffects : miniEffects;
+        let currentCtx = loc === 'main' ? ctx : miniCtx; let aliveParty = party.filter(c => c.location === loc && c.hp > 0);
+
+        let shake = loc === 'main' ? mainShake : miniShake;
+        if(shake > 0) {
+            currentCtx.save();
+            currentCtx.translate((Math.random()-0.5)*shake, (Math.random()-0.5)*shake);
+            if(loc === 'main') { mainShake -= (dt/16); if(mainShake < 0) mainShake = 0; }
+            else { miniShake -= (dt/16); if(miniShake < 0) miniShake = 0; }
+        }
+
+        aliveParty.forEach((char, i) => {
+            let skillCasted = false;
+            if(!char.skillCooldowns) char.skillCooldowns = [0,0,0,0,0,0];
+            let classSkills = skillData[char.cType || '전사'];
+            for(let s = 5; s >= 0; s--) {
+                if(char.skillCooldowns[s] > 0) char.skillCooldowns[s] -= dt/1000;
+                if(char.level >= skillUnlocks[s] && char.skillCooldowns[s] <= 0 && isAutoAttacking && !skillCasted) {
+                    performSkill(char, loc, classSkills[s], s); skillCasted = true; 
+                }
+            }
+
+            if(char.cooldown > 0) char.cooldown -= dt;
+            if(isAutoAttacking && char.cooldown <= 0 && !skillCasted) performAttack(char, loc);
+            
+            if (char.hp <= getCharMaxHp(char) * 0.5 && hpPotions > 0) { 
+                char.hp = Math.min(getCharMaxHp(char), char.hp + getCharMaxHp(char) * 0.3); hpPotions--; updateUI(); playSound('heal');
+                tTexts.push({ x: char.x, y: char.y - 20, text: `물약 사용!`, life: 40, color: '#4CAF50' });
+            }
+        });
+
+        tEnemy.cooldown = tEnemy.cooldown || 3000; tEnemy.cooldown -= dt;
+        if(tEnemy.cooldown <= 0 && tEnemy.hp > 0) {
+            tEnemy.attackTimer = 15; tEnemy.cooldown = 3000; 
+            if(aliveParty.length > 0) { 
+                let targetIdx = Math.floor(Math.random() * aliveParty.length);
+                let target = aliveParty[targetIdx];
+                target.hp -= tEnemy.dmg; 
+                tTexts.push({ x: target.x, y: target.y - 20, text: `-${formatNum(tEnemy.dmg)}`, life: 30, color: '#F44336' }); 
+            }
+        }
+        if(tEnemy.attackTimer > 0) tEnemy.attackTimer -= (dt/16);
+
+        for (let i = party.length - 1; i >= 0; i--) {
+            let char = party[i];
+            if (char.location !== loc) continue;
+            let yOffset = 0; let armAngle = 0;
+            if (char.attackTimer > 0) { 
+                char.attackTimer -= (dt/16); 
+                armAngle = Math.sin((Math.max(0, char.attackTimer) / 20) * Math.PI) * (Math.PI / 1.5); 
+                yOffset = char.type === 'melee' ? -3 : 0; 
+            }
+            drawCharacterModel(currentCtx, char.x + (char.attackTimer > 0 && char.type === 'melee' ? 15 : 0), char.y + yOffset, char, armAngle);
+        }
+
+        if(tEnemy.hp > 0 || tEnemy.hitTimer > 0) drawDetailedMonster(currentCtx, tEnemy);
+
+        for (let i = tProjectiles.length - 1; i >= 0; i--) {
+            let p = tProjectiles[i]; 
+            let dx = tEnemy.x - p.x; let dy = tEnemy.y - p.y;
+            let dist = Math.sqrt(dx*dx + dy*dy);
+            if (dist < p.speed * (dt/16) || p.life <= 0) {
+                applyDamageToEnemy(p.dmg, null, p.isCrit, loc); tProjectiles.splice(i, 1); continue;
+            } else { p.x += (dx/dist) * p.speed * (dt/16); p.y += (dy/dist) * p.speed * (dt/16); }
+            p.life -= (dt/16);
+            
+            if (p.isSkillEffect) { 
+                currentCtx.fillStyle = p.color;
+                currentCtx.beginPath(); currentCtx.arc(p.x, p.y + 10, 25 + Math.random()*5, 0, Math.PI * 2); currentCtx.fill();
+                currentCtx.strokeStyle = '#fff'; currentCtx.lineWidth = 4; currentCtx.stroke();
+            } else if (p.wp === 'bow') { 
+                currentCtx.save(); currentCtx.translate(p.x, p.y); currentCtx.rotate(Math.atan2(dy, dx));
+                currentCtx.fillStyle = '#ff9800'; currentCtx.fillRect(0, 0, 24, 4); 
+                currentCtx.restore();
+            } else { currentCtx.fillStyle = p.color; currentCtx.beginPath(); currentCtx.arc(p.x, p.y + 10, 6, 0, Math.PI * 2); currentCtx.fill(); }
+        }
+
+        currentCtx.strokeStyle = '#fff'; currentCtx.lineWidth = 5; 
+        for (let i = tEffects.length - 1; i >= 0; i--) {
+            let e = tEffects[i]; let sz = e.life * e.size;
+            if (e.type === 'slash') { currentCtx.beginPath(); currentCtx.moveTo(e.x - sz, e.y - sz); currentCtx.lineTo(e.x + sz, e.y + sz); currentCtx.stroke(); }
+            else if (e.type === 'hit') { currentCtx.fillStyle = e.color; currentCtx.fillRect(e.x - sz/2, e.y - sz/2, sz, sz); }
+            else if (e.type === 'impact') { currentCtx.strokeStyle = e.color; currentCtx.beginPath(); currentCtx.arc(e.x, e.y, (15 - e.life) * e.size, 0, Math.PI * 2); currentCtx.stroke(); }
+            e.life -= (dt/16); if (e.life <= 0) tEffects.splice(i, 1);
+        }
+
+        for (let i = tTexts.length - 1; i >= 0; i--) {
+            let dtObj = tTexts[i]; dtObj.y -= (dt/16); dtObj.life -= (dt/16);
+            let fSize = dtObj.isSkill ? 28 : (dtObj.color === '#ffeb3b' ? 20 : 16);
+            currentCtx.fillStyle = dtObj.color || `rgba(255, 255, 255, ${dtObj.life / 30})`; currentCtx.font = `bold ${fSize}px Courier New`;
+            currentCtx.fillText(dtObj.text, dtObj.x, dtObj.y);
+            currentCtx.strokeStyle = `rgba(0, 0, 0, ${dtObj.life / 30})`; currentCtx.lineWidth = 3; currentCtx.strokeText(dtObj.text, dtObj.x, dtObj.y);
+            if (dtObj.life <= 0) tTexts.splice(i, 1);
+        }
+
+        if(shake > 0) currentCtx.restore(); 
+    }
+
+    // --- 레이드 전투 루프 ---
+    function processRaidLoop(dt) {
+        raidCtx.fillStyle = '#1a0000'; raidCtx.fillRect(0, 0, 270, 350);
+        raidCtx.fillStyle = '#0a0000'; raidCtx.fillRect(0, 260, 270, 100);
+
+        if(!isRaidActive) {
+            raidCtx.fillStyle = 'rgba(0,0,0,0.6)'; raidCtx.fillRect(0,0,270,350);
+            return;
+        }
+
+        raidTimer -= dt/1000;
+        if(raidTimer <= 0) { endRaid(); return; }
+
+        document.getElementById('raid-stage-display').innerText = `남은 시간: ${Math.max(0, raidTimer).toFixed(1)}초`;
+        document.getElementById('raid-dmg-display').innerText = formatNum(raidTotalDmg);
+
+        if(raidShake > 0) {
+            raidCtx.save(); raidCtx.translate((Math.random()-0.5)*raidShake, (Math.random()-0.5)*raidShake);
+            raidShake -= (dt/16); if(raidShake < 0) raidShake = 0;
+        }
+
+        drawDetailedMonster(raidCtx, raidBoss, true);
+
+        let aliveParty = party.filter(c => c.hp > 0);
+        aliveParty.forEach((char, i) => {
+            if(char.raidCooldown === undefined) char.raidCooldown = 0;
+            char.raidCooldown -= dt;
+            
+            let px = 40 + (i % 3) * 75 + (Math.random()*2 - 1);
+            let py = 250 + Math.floor(i / 3) * 40;
+            
+            let armAngle = 0;
+            if(char.raidAttackTimer > 0) {
+                char.raidAttackTimer -= (dt/16);
+                armAngle = Math.sin((Math.max(0, char.raidAttackTimer) / 20) * Math.PI) * (Math.PI / 1.5);
+            }
+            drawCharacterModel(raidCtx, px, py, char, armAngle, 1.3);
+
+            if(char.raidCooldown <= 0) {
+                char.raidCooldown = Math.max(100, char.spd * (1 - Math.min(globalAtkSpdBonus, 80) / 100));
+                char.raidAttackTimer = 20;
+
+                let baseEquip = char.dmg + char.bonusDmg + (char.equipDmg || 0);
+                let petMult = char.pet ? (1 + char.pet.dmgBonus / 100) : 1;
+                let totalDmg = Math.floor(baseEquip * petMult);
+                
+                let isCrit = (Math.random() * 100) < globalCritChance;
+                if(isCrit) totalDmg = Math.floor(totalDmg * 2); 
+                
+                playSound(isCrit ? 'crit' : 'attack');
+                if(isCrit) raidShake = 10;
+
+                raidProjectiles.push({ x: px + 15, y: py, speed: 18, dmg: totalDmg, wp: char.wp, color: char.color, life: 30, isCrit: isCrit });
+            }
+        });
+
+        for (let i = raidProjectiles.length - 1; i >= 0; i--) {
+            let p = raidProjectiles[i]; 
+            let dx = raidBoss.x + 30 - p.x; let dy = raidBoss.y - p.y;
+            let dist = Math.sqrt(dx*dx + dy*dy);
+            if (dist < p.speed * (dt/16) || p.life <= 0) {
+                raidTotalDmg += p.dmg;
+                raidBoss.hitTimer = 10; playSound('hit');
+                
+                const textStr = p.isCrit ? `CRIT -${formatNum(p.dmg)}` : `-${formatNum(p.dmg)}`;
+                raidTexts.push({ x: raidBoss.x + Math.random()*40, y: raidBoss.y - 20 + Math.random()*20, text: textStr, life: 30, color: p.isCrit ? '#ffeb3b' : '#fff' });
+                raidEffects.push({ x: raidBoss.x + 30, y: raidBoss.y + 20, type: 'slash', color: p.isCrit ? '#ffeb3b' : '#fff', life: 15, size: 5 });
+                
+                raidProjectiles.splice(i, 1); continue;
+            } else { p.x += (dx/dist) * p.speed * (dt/16); p.y += (dy/dist) * p.speed * (dt/16); }
+            p.life -= (dt/16);
+            
+            raidCtx.fillStyle = p.color; raidCtx.beginPath(); raidCtx.arc(p.x, p.y + 10, 8, 0, Math.PI * 2); raidCtx.fill();
+        }
+
+        raidCtx.strokeStyle = '#fff'; raidCtx.lineWidth = 5; 
+        for (let i = raidEffects.length - 1; i >= 0; i--) {
+            let e = raidEffects[i]; let sz = e.life * e.size;
+            if (e.type === 'slash') { raidCtx.beginPath(); raidCtx.moveTo(e.x - sz, e.y - sz); raidCtx.lineTo(e.x + sz, e.y + sz); raidCtx.stroke(); }
+            e.life -= (dt/16); if (e.life <= 0) raidEffects.splice(i, 1);
+        }
+
+        for (let i = raidTexts.length - 1; i >= 0; i--) {
+            let dtObj = raidTexts[i]; dtObj.y -= (dt/16); dtObj.life -= (dt/16);
+            raidCtx.fillStyle = dtObj.color; raidCtx.font = `bold ${dtObj.color==='#ffeb3b'?22:18}px Courier New`;
+            raidCtx.fillText(dtObj.text, dtObj.x, dtObj.y);
+            raidCtx.strokeStyle = `rgba(0, 0, 0, ${dtObj.life / 30})`; raidCtx.lineWidth = 3; raidCtx.strokeText(dtObj.text, dtObj.x, dtObj.y);
+            if (dtObj.life <= 0) raidTexts.splice(i, 1);
+        }
+
+        if(raidShake > 0) raidCtx.restore(); 
+    }
+
+    function checkGameOverStatus() {
+        if(party.length > 0 && party.every(c => c.hp <= 0)) {
+            if(!isGameOver) {
+                isGameOver = true; document.getElementById('game-over-screen').style.display = 'flex';
+                addLog('💀 모든 영웅이 쓰러졌습니다! 게임 오버!', '#f44336'); renderLeftPanel();
+            }
+        } else { if(isGameOver) { isGameOver = false; document.getElementById('game-over-screen').style.display = 'none'; } }
+    }
+
+    function reviveAllGameContinue() {
+        if(resTickets > 0) {
+            resTickets--; party.forEach(c => c.hp = getCharMaxHp(c));
+            document.getElementById('game-over-screen').style.display = 'none';
+            isGameOver = false; updateUI(); renderLeftPanel(); playSound('revive');
+            addLog('👼 부활권을 사용하여 전원 부활했습니다!', '#4CAF50');
+        } else { alert('상점에서 구매한 기적의 부활권이 없습니다!'); }
+    }
+
+    function gameLoop(timestamp) {
+        if(!isGameRunning) return;
+        let deltaTime = timestamp - lastTime; lastTime = timestamp; let dt = deltaTime * gameSpeed;
+
+        let themeIdx = Math.floor((stage - 1) / 10) % mainThemes.length;
+        ctx.fillStyle = mainThemes[themeIdx].sky; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = mainThemes[themeIdx].ground; ctx.fillRect(0, 260, canvas.width, 100);
+        
+        if(!isGameOver) {
+            processCombatLoop(dt, 'main');
+            if(isMiniDungeonUnlocked) {
+                miniCtx.fillStyle = '#2a1b38'; miniCtx.fillRect(0, 0, miniCanvas.width, miniCanvas.height);
+                miniCtx.fillStyle = '#110a17'; miniCtx.fillRect(0, 260, miniCanvas.width, 100);
+                processCombatLoop(dt, 'mini');
+            }
+            if(isRaidUnlocked) {
+                processRaidLoop(dt);
+            }
+            updateDynamicUI(); 
+            checkGameOverStatus();
+        }
+
+        party.forEach((char, i) => {
+            const hpEl = document.getElementById(`info-hp-${i}`);
+            if (hpEl) {
+                let totalMaxHp = getCharMaxHp(char);
+                hpEl.innerText = formatNum(char.hp); document.getElementById(`info-hp-bar-${i}`).style.width = `${Math.max(0, char.hp/totalMaxHp)*100}%`;
+                document.getElementById(`info-exp-${i}`).innerText = formatNum(char.exp); document.getElementById(`info-exp-bar-${i}`).style.width = `${Math.max(0, char.exp/char.maxExp)*100}%`;
+                document.getElementById(`info-lvl-${i}`).innerText = `Lv.${formatNum(char.level)}`; 
+                
+                const card = hpEl.closest('.info-card');
+                if(char.hp <= 0 && !card.style.filter) { renderLeftPanel(); } 
+                else if(char.hp > 0 && card.style.filter) { renderLeftPanel(); }
+            }
+        });
+        requestAnimationFrame(gameLoop);
+    }
+
+    document.getElementById('change-char-btn').onclick = () => {
+        document.getElementById('select-title').innerText = '영웅/동료 고르기';
+        replacingSlotIndex = 0; document.getElementById('character-select-screen').style.display = 'flex';
+        document.getElementById('confirm-select-btn').classList.remove('active'); document.getElementById('preview-info').innerHTML = "캐릭터를<br>선택해주세요.";
+        document.getElementById('preview-canvas').getContext('2d').clearRect(0,0,70,70);
+    };
+
+    init();
+</script>
+</body>
+</html>

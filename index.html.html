@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>직장 운빨 디펜스 - 타겟팅 & 상점 업데이트</title>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+<style>
+body { margin: 0; overflow: hidden; background: radial-gradient(circle, #2a3b55 0%, #0f172a 100%); color: white; font-family: 'Malgun Gothic', sans-serif; user-select: none; display: flex; justify-content: center; align-items: center; width: 100vw; height: 100vh; touch-action: none; -webkit-touch-callout: none; }
+
+#gameContainer { position: relative; display: flex; gap: 15px; width: 1710px; height: 820px; flex-shrink: 0; transform-origin: center center; }
+canvas { background: #0b1120; border: 4px solid #64748b; border-radius: 12px; box-shadow: 0 10px 40px -5px rgba(0, 0, 0, 0.8); cursor: default; width: 1000px; height: 820px; touch-action: none; image-rendering: pixelated; }
+
+#ui, #rightPanel { background: linear-gradient(145deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.95)); padding: 15px; border-radius: 12px; border: 1px solid #334155; box-shadow: 0 8px 16px -2px rgba(0, 0, 0, 0.6); height: 820px; box-sizing: border-box; display: flex; flex-direction: column; }
+#ui { width: 340px; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; } 
+#rightPanel { width: 340px; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; }
+
+#ui::-webkit-scrollbar, .panel-content::-webkit-scrollbar, #rankingList::-webkit-scrollbar, #rightPanel::-webkit-scrollbar { width: 6px; }
+#ui::-webkit-scrollbar-track, .panel-content::-webkit-scrollbar-track, #rankingList::-webkit-scrollbar-track, #rightPanel::-webkit-scrollbar-track { background: transparent; }
+#ui::-webkit-scrollbar-thumb, .panel-content::-webkit-scrollbar-thumb, #rankingList::-webkit-scrollbar-thumb, #rightPanel::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+
+.panel-section { display: flex; flex-direction: column; min-height: 0; }
+.panel-section-title { margin: 5px 0; text-align: center; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); font-size: 16px; font-weight: bold; }
+.panel-content { flex: 1; overflow-y: auto; background: #020617; padding: 10px; border-radius: 8px; border: 1px solid #1e293b; font-size: 13px; touch-action: pan-y; }
+
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.stat-item { background: #0f172a; padding: 10px 12px; border-radius: 8px; border: 1px solid #334155; font-size: 14px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; box-shadow: inset 0 2px 4px rgba(0,0,0,0.2); }
+.stat-item-full { grid-column: 1 / 3; }
+.stat-label { color: #cbd5e1; }
+
+#synergyBox { background: rgba(30, 41, 59, 0.8); border: 1px solid #3b82f6; padding: 10px; border-radius: 8px; margin-top: 5px; font-size: 13px; box-shadow: inset 0 0 10px rgba(59, 130, 246, 0.2); }
+#synergyDesc { font-size: 12px; color: #cbd5e1; margin: 4px 0; line-height: 1.4; background: #0f172a; padding: 8px; border-radius: 6px; border: 1px dashed #475569; }
+
+#startModal, #bossRewardModal, #resultModal, #rankingModal, #hiddenModal { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: linear-gradient(to bottom, #1e293b, #0f172a); border: 3px solid #f59e0b; border-radius: 12px; padding: 25px; width: 360px; text-align: center; box-shadow: 0 0 40px rgba(245, 158, 11, 0.5); z-index: 1000; }
+#startModal { border-color: #22c55e; box-shadow: 0 0 40px rgba(34, 197, 94, 0.5); }
+#resultModal { border-color: #3b82f6; box-shadow: 0 0 40px rgba(59, 130, 246, 0.5); }
+#rankingModal { border-color: #a855f7; box-shadow: 0 0 40px rgba(168, 85, 247, 0.5); }
+#hiddenModal { border-color: #f43f5e; box-shadow: 0 0 50px rgba(244, 63, 94, 0.8); }
+
+#startModal h2, #bossRewardModal h2, #resultModal h2, #rankingModal h2 { margin-top: 0; font-size: 24px; text-shadow: 0 2px 4px rgba(0,0,0,0.5); color: #fde047;}
+#rewardResultBox { background: #020617; border: 1px solid #334155; padding: 15px; border-radius: 8px; font-size: 18px; font-weight: bold; color: #4ade80; margin: 15px 0 5px 0; box-shadow: inset 0 0 15px rgba(74, 222, 128, 0.1); }
+#celebrate { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 50px; color: #fde047; display: none; z-index: 100; font-weight: bold; text-shadow: 0 0 30px #f97316, 0 0 10px #fff; pointer-events: none; text-align: center; width: 100%; }
+
+#startPlayerName { width: 85%; padding: 14px; margin: 15px 0; border-radius: 6px; border: 1px solid #475569; background: #020617; color: white; text-align: center; font-size: 18px; outline: none; }
+#startPlayerName:focus { border-color: #22c55e; box-shadow: 0 0 8px rgba(34, 197, 94, 0.5); }
+.rank-item { display: flex; justify-content: space-between; background: #0f172a; padding: 12px; border-radius: 6px; border: 1px solid #334155; margin-bottom: 6px; font-size: 15px; font-weight: bold; align-items: center;}
+.rank-item span:first-child { color: #fde047; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%;}
+
+.btn-group { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+button { padding: 12px 10px; border: none; border-radius: 8px; background: linear-gradient(to bottom, #3b82f6, #2563eb); color: white; cursor: pointer; font-weight: bold; transition: all 0.2s; box-shadow: 0 3px 6px rgba(0,0,0,0.4); font-size: 14px; touch-action: manipulation; }
+button:active { transform: translateY(2px); box-shadow: 0 1px 2px rgba(0,0,0,0.4); filter: brightness(0.9); }
+button.accent { background: linear-gradient(to bottom, #ef4444, #dc2626); }
+button.success { background: linear-gradient(to bottom, #22c55e, #16a34a); }
+button.save-btn { background: linear-gradient(to bottom, #14b8a6, #0d9488); }
+button.combine-btn { background: linear-gradient(to bottom, #f59e0b, #d97706); }
+button.rank-btn { background: linear-gradient(to bottom, #8b5cf6, #7e22ce); }
+.speed-btn { background: linear-gradient(to bottom, #64748b, #475569); flex: 1; padding: 6px; font-size: 13px;}
+
+#rates { font-size: 11px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #020617; padding: 10px; border-radius: 8px; margin-top: auto; border: 1px solid #1e293b; }
+.table-item { background: #0f172a; padding: 10px; border-radius: 6px; border: 1px solid #1e293b; font-size: 13px; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+.table-count { font-weight: bold; font-size: 15px; text-shadow: 1px 1px 2px rgba(0,0,0,0.8); }
+.dmg-text { font-size: 11px; color: #fbbf24; margin-left: 5px; }
+hr { border: 0; border-top: 1px solid #334155; margin: 12px 0; width: 100%; }
+.guide-text { font-size: 12px; color: #94a3b8; margin-top: 4px; text-align: center; margin-bottom: 4px; }
+
+/* 🛒 대형 사내 상점 모달 스타일 */
+#fullShopModal { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(2, 6, 23, 0.85); z-index: 3000; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+.shop-container { background: linear-gradient(to bottom, #0f172a, #1e293b); border: 4px solid #3b82f6; border-radius: 16px; width: 850px; max-width: 95%; padding: 25px; box-shadow: 0 0 60px rgba(59, 130, 246, 0.6); display: flex; flex-direction: column; max-height: 90vh; }
+.shop-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #334155; padding-bottom: 15px; margin-bottom: 15px; }
+.shop-header h2 { margin: 0; color: #38bdf8; font-size: 28px; text-shadow: 0 2px 5px rgba(0,0,0,0.8); display: flex; align-items: center; }
+.shop-close-btn { background: #ef4444; color: white; border: none; padding: 10px 20px; font-size: 16px; border-radius: 8px; cursor: pointer; font-weight: bold; margin-left: auto; }
+.shop-close-btn:hover { background: #dc2626; }
+.shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; overflow-y: auto; padding-right: 10px; }
+.shop-section-title { grid-column: 1 / -1; font-size: 20px; color: #fde047; margin-top: 10px; border-left: 5px solid #f59e0b; padding-left: 10px; }
+.shop-card { background: #020617; border: 2px solid #334155; border-radius: 12px; padding: 20px; text-align: left; display: flex; flex-direction: column; gap: 10px; transition: transform 0.2s, border-color 0.2s; }
+.shop-card:hover { border-color: #60a5fa; transform: translateY(-3px); background: #0b1120; }
+.shop-card-title { font-size: 18px; font-weight: bold; color: #ffffff; display: flex; justify-content: space-between; align-items: center;}
+.shop-card-price { color: #4ade80; font-size: 20px; }
+.shop-card-desc { color: #94a3b8; font-size: 14px; line-height: 1.4; flex: 1; }
+.shop-buy-btn { background: #2563eb; color: white; border: none; padding: 12px; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+.shop-buy-btn:hover { background: #1d4ed8; }
+
+/* 🎒 인벤토리 UI 스타일 */
+.inv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: #020617; padding: 8px; border-radius: 8px; border: 1px solid #1e293b; text-align: center; }
+.inv-slot { background: #0f172a; border: 1px solid #334155; padding: 6px 2px; border-radius: 6px; position: relative; font-size: 11px; }
+.inv-count { position: absolute; bottom: 2px; right: 4px; background: #2563eb; color: white; font-size: 10px; padding: 1px 4px; border-radius: 4px; font-weight: bold; }
+
+#rotateDeviceOverlay { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #0f172a; color: white; z-index: 99999; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+@media screen and (orientation: portrait) and (max-width: 900px) { #gameContainer, #startModal, #bossRewardModal, #resultModal, #rankingModal, #hiddenModal, #fullShopModal { display: none !important; } #rotateDeviceOverlay { display: flex; } }
+</style>
+</head>
+<body>
+
+<div id="rotateDeviceOverlay">
+  <div style="font-size: 60px; margin-bottom: 20px;">📱🔄</div>
+  <h2 style="margin:0; color:#fde047;">화면을 가로로 눕혀주세요!</h2>
+  <p style="color:#94a3b8; font-size:14px; margin-top:10px;">이 게임은 가로 모드에 최적화되어 있습니다.</p>
+</div>
+
+<div id="celebrate">🎉 대박! 인재 영입 성공 🎉</div>
+
+<div id="startModal">
+  <h2>사원증 발급</h2>
+  <p style="font-size: 14px; color: #94a3b8; margin: 0; margin-bottom: 15px;">명예의 전당에 기록될 닉네임을 입력하세요!</p>
+  <input type="text" id="startPlayerName" placeholder="닉네임 (최대 10자)" maxlength="10" autocomplete="off">
+  <button class="success" style="width: 100%; padding: 16px; font-size: 18px; margin-bottom: 10px;" onclick="confirmStartGame()">🏢 출근하기 (게임 시작)</button>
+  <button class="accent" style="width: 100%; padding: 12px; font-size: 16px;" onclick="closeStartModal()">취소</button>
+</div>
+
+<div id="hiddenModal">
+  <h2 style="color: #f43f5e; margin-bottom: 5px;">✨ 전설의 히든 강림 ✨</h2>
+  <p style="font-size: 13px; color: #94a3b8; margin: 0; margin-bottom: 15px;">극악무도한 확률을 뚫었습니다!</p>
+  <div id="hiddenCharName" style="font-size: 26px; font-weight: bold; margin: 10px 0;">캐릭터명</div>
+  <div style="background: #020617; border: 1px solid #334155; padding: 15px; border-radius: 8px; margin: 15px 0; text-align: left;">
+    <strong style="color: #4ade80; font-size: 15px;">▶ 보유 필살기</strong>
+    <p id="hiddenSkillDesc" style="font-size: 14px; color: #cbd5e1; margin-top: 8px; line-height: 1.5;"></p>
+  </div>
+  <button class="success" style="width: 100%; padding: 16px; font-size: 18px;" onclick="closeHiddenModal()">확인 (게임 재개)</button>
+</div>
+
+<div id="bossRewardModal">
+  <h2>🎯 보스 격퇴 보상</h2>
+  <p style="font-size: 14px; color: #94a3b8; margin: 0; margin-bottom: 10px;">임원(보스)을 몰아낸 공로로 성과급이 지급됩니다!</p>
+  <div id="rewardResultBox">계산 중...</div>
+  <p id="rewardTimerText" style="color:#ef4444; font-size:12px; margin-bottom:10px;">(10초 후 자동 수령됩니다)</p>
+  <button class="success" style="width: 100%; padding: 16px; font-size: 18px;" onclick="claimBossReward()">🎁 수령하고 다음 라운드 가기</button>
+</div>
+
+<div id="resultModal">
+  <h2 id="resTitle">게임 종료!</h2>
+  <div style="background: #0f172a; border: 1px solid #334155; padding: 20px; border-radius: 8px; margin-top: 15px; margin-bottom: 15px; text-align: center;">
+    <p style="margin: 5px 0; font-size: 18px; color: #f87171; font-weight: bold;">🎯 도달 라운드 : <span id="resWave">1</span> 라운드</p>
+  </div>
+  <button class="success" style="width: 100%; padding: 16px; font-size: 18px;" onclick="saveRanking()">명예의 전당 등록하기</button>
+  <button class="accent" style="width: 100%; padding: 12px; font-size: 16px; margin-top: 10px;" onclick="closeResultModal()">닫기</button>
+</div>
+
+<div id="rankingModal">
+  <h2>🏆 명예의 전당 <span id="rankModeText" style="font-size: 13px; color:#4ade80;"></span></h2>
+  <div id="rankingList" style="max-height: 300px; overflow-y: auto; margin-top: 15px; margin-bottom: 15px; padding-right: 5px;"></div>
+  <button class="accent" style="width: 100%; padding: 16px; font-size: 18px;" onclick="closeRanking()">닫기</button>
+</div>
+
+<div id="fullShopModal">
+  <div class="shop-container">
+    <div class="shop-header">
+      <h2>🛒 사내 복지몰 & 인사팀 상점 </h2>
+      <div id="shopCurrentGold" style="color: #fde047; font-size: 22px; font-weight: bold; margin-left: 20px; background: rgba(0,0,0,0.5); padding: 5px 15px; border-radius: 8px; border: 1px solid #f59e0b;">보유 자금: <span id="shopGoldText">0</span> G</div>
+      <button class="shop-close-btn" onclick="closeFullShop()">닫기 (S)</button>
+    </div>
+    <div class="shop-grid">
+      <div class="shop-section-title">🔮 1. 인사팀 특별 스킬</div>
+      
+      <div class="shop-card">
+        <div class="shop-card-title"><span>📦 블라인드 채용 박스</span> <span class="shop-card-price">750G</span></div>
+        <div class="shop-card-desc">맵에 박스를 투하합니다. 10초 뒤 98% 확률로 인턴, <b>2% 확률로 전설 히든</b>이 확정 스폰됩니다! 극한의 도박을 즐겨보세요.</div>
+        <button class="shop-buy-btn" onclick="buyShopItem('box')">구매하기</button>
+      </div>
+
+      <div class="shop-card">
+        <div class="shop-card-title"><span>☕ 마의 탕비실 설치</span> <span class="shop-card-price">1000G</span></div>
+        <div class="shop-card-desc">구매 시 상점이 닫히며 <b>마우스로 맵을 클릭</b>해 함정을 설치합니다. 범위 내 빌런 이동속도가 <b>3초간 60% 감소</b>. (3웨이브 유지)</div>
+        <button class="shop-buy-btn" style="background:#8b5cf6;" onclick="buyShopItem('trap')">설치하기</button>
+      </div>
+
+      <div class="shop-card">
+        <div class="shop-card-title"><span>💸 회삿돈 무단 횡령</span> <span class="shop-card-price" style="color:#ef4444;">위험</span></div>
+        <div class="shop-card-desc"><b>1500G를 즉시 획득</b>합니다! 단, 정확히 3라운드 뒤에 감사팀이 들이닥쳐 <b>3000G를 강제 압류</b>해갑니다. (잔액 부족 시 파산)</div>
+        <button class="shop-buy-btn" style="background:#ef4444;" onclick="buyShopItem('fraud')">횡령하기 (+1500G)</button>
+      </div>
+
+      <div class="shop-card">
+        <div class="shop-card-title"><span>😡 회장님의 극대노</span> <span class="shop-card-price">2500G</span></div>
+        <div class="shop-card-desc">무자비한 러시안룰렛이 가동됩니다. (1)무료 승진잔치 (2)750G보너스 (3)10초 조기퇴근(위험) (4)직원 3명 즉각 해고 중 하나가 발동.</div>
+        <button class="shop-buy-btn" style="background:#f59e0b;" onclick="buyShopItem('roulette')">도박하기</button>
+      </div>
+
+      <div class="shop-section-title">🛡️ 2. 공용 업무 비품 (장비 패시브)</div>
+
+      <div class="shop-card">
+        <div class="shop-card-title"><span>⌨️ 기계식 청축 키보드</span> <span class="shop-card-price">2500G</span></div>
+        <div class="shop-card-desc">사무실에 타건감이 폭발합니다! 구매 시 전 직원의 <b>공격 속도가 15% 영구적으로 증가</b>합니다. (중복 구매 및 누적 가능)</div>
+        <button class="shop-buy-btn" style="background:#14b8a6;" onclick="buyShopItem('keyboard')">보급하기</button>
+      </div>
+
+      <div class="shop-card">
+        <div class="shop-card-title"><span>🎧 노이즈 캔슬링 헤드폰</span> <span class="shop-card-price">4000G</span></div>
+        <div class="shop-card-desc">상사의 잔소리를 차단합니다! 전 직원에게 공격 시 <b>10% 확률로 2배 데미지(크리티컬)</b>를 입히는 능력이 영구 부여됩니다.</div>
+        <button class="shop-buy-btn" style="background:#14b8a6;" onclick="buyShopItem('headphone')">보급하기</button>
+      </div>
+
+      <div class="shop-card">
+        <div class="shop-card-title"><span>🖥️ 사제 듀얼 모니터</span> <span class="shop-card-price">5000G</span></div>
+        <div class="shop-card-desc">업무 시야가 극대화됩니다! 전 직원의 <b>공격 사거리(인식 범위)가 +25 영구적으로 증가</b>합니다.</div>
+        <button class="shop-buy-btn" style="background:#14b8a6;" onclick="buyShopItem('monitor')">보급하기</button>
+      </div>
+
+      <div class="shop-card">
+        <div class="shop-card-title"><span>☕ 탕비실 황금 믹스커피</span> <span class="shop-card-price">10000G</span></div>
+        <div class="shop-card-desc">극강의 고카페인 각성 상태에 돌입합니다! 일반 몬스터가 아닌 <b>[보스 및 미니 보스]</b> 몬스터에게 주는 모든 최종 데미지가 <b>1.5배 증폭</b>됩니다.</div>
+        <button class="shop-buy-btn" style="background:#14b8a6;" onclick="buyShopItem('coffee')">보급하기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="gameContainer">
+  <div id="ui">
+    <h2 style="color: #60a5fa; text-align: center; margin-bottom: 10px; margin-top: 0; font-size: 24px;">🏢 직장 운빨 디펜스</h2>
+    
+    <button class="rank-btn" style="width:100%; margin-bottom:10px; font-size:18px; padding:12px; border:2px solid #fde047;" onclick="openFullShop()">🛒 사내 상점 열기 (단축키 S)</button>
+
+    <div id="statusContent">
+      <div class="stat-grid">
+        <div class="stat-item stat-item-full"><span class="stat-label">💰 회사 운영비</span> <span style="color:#fde047; font-size: 15px;"><span id="gold">1000</span> G</span></div>
+        <div class="stat-item"><span class="stat-label">🌊 라운드</span> <span style="color:#f87171; font-size: 15px;"><span id="wave">1</span> / 80</span></div>
+        <div class="stat-item"><span class="stat-label">👾 빌런</span> <span style="color:#c084fc; font-size: 15px;"><span id="monsterCount">0</span> / 100</span></div>
+        <div class="stat-item-full"><span class="stat-label">⏰ 다음 라운드까지</span> <span style="color:#4ade80; font-size: 15px;"><span id="timer">60</span> 초</span></div>
+        <div class="stat-item stat-item-full"><span class="stat-label">⚔ 공통 연봉인상(업글)</span> <span style="color:#fca5a5; font-size: 15px;">+ <span id="upgrade">0</span></span></div>
+      </div>
+
+      <div id="synergyBox">
+        <strong style="color:#60a5fa; font-size: 15px;">✨ 고위직 시너지 효과</strong>
+        <div id="synergyDesc">
+          • <b style="color:#fbbf24;">부장:</b> 전원 공격력 <b style="color:#fca5a5;">+100</b><br>
+          • <b style="color:#f87171;">이사:</b> 공격 <b style="color:#fca5a5;">+400</b> / 속도 <b style="color:#86efac;">+7.5%</b><br>
+          • <b style="color:#fde047;">대표:</b> 공격 <b style="color:#fca5a5;">+500</b> / 속도 <b style="color:#86efac;">+15%</b><br>
+          • <b style="color:#ff4500;">투자자:</b> 공격 <b style="color:#fca5a5;">+850</b> / 속도 <b style="color:#86efac;">+17.5%</b><br>
+          • <b style="color:#a855f7;">바이어:</b> 공격 <b style="color:#fca5a5;">+1250</b> / 속도 <b style="color:#86efac;">+22.5%</b>
+        </div>
+        <div id="synergyList" style="margin-top:4px; font-weight:bold; color:#fde047; text-align:center; padding: 6px; background: rgba(0,0,0,0.3); border-radius: 4px; font-size:13px;"></div>
+      </div>
+
+      <div class="btn-group" style="margin-top: 10px;">
+        <button class="success" onclick="openStartModal()" style="flex: 1;">📁 시작</button>
+        <button class="accent" onclick="restartGame()" style="flex: 1;">🔄 리셋</button>
+        <button id="bgmBtn" class="save-btn" onclick="toggleBGM()" style="flex: 1;">🎵 BGM</button>
+      </div>
+
+      <div class="btn-group">
+        <button id="btnHire" class="success" style="flex: 1;">☕ 채용(20G) <b>[Q]</b></button>
+        <button id="btnUpgrade" style="flex: 1;">📈 인상(55G) <b>[R]</b></button>
+      </div>
+
+      <div class="btn-group">
+        <button class="combine-btn" style="flex: 1;" onclick="combineWorker()">🔄 진급 <b>[E]</b></button>
+        <button class="accent" style="flex: 1;" onclick="sellSelectedWorker()">💼 사직 <b>[W]</b></button>
+        <button class="rank-btn" style="flex: 1;" onclick="gatherWorkers()">📢 집합 <b>[D]</b></button>
+      </div>
+      <div class="guide-text">💡 채용/인상 버튼을 꾹~ 누르면 자동 구매됩니다.</div>
+    </div>
+
+    <div class="btn-group" style="margin-top: auto;">
+      <button class="save-btn" style="flex: 1;" onclick="saveGame()">💾 저장</button>
+      <button class="save-btn" style="flex: 1;" onclick="loadGame()">📂 로드</button>
+      <button class="rank-btn" style="flex: 1.2;" onclick="showRanking()">🏆 랭킹</button>
+    </div>
+
+    <div class="btn-group" style="align-items: center; background: #0f172a; padding: 6px; border-radius: 6px; border: 1px solid #334155;">
+      <span style="font-size: 12px; margin: 0 4px; color: #cbd5e1; font-weight: bold;">⚡ 속도(<span id="speedText">1x</span>)</span>
+      <button class="speed-btn" onclick="setSpeed(1)">1x</button>
+      <button class="speed-btn" onclick="setSpeed(2)">2x</button>
+      <button class="speed-btn" onclick="setSpeed(3)">3x</button>
+      <button class="speed-btn" onclick="setSpeed(4)">4x</button>
+    </div>
+
+    <div id="rates"></div>
+  </div>
+
+  <canvas id="game" width="1000" height="820"></canvas>
+
+  <div id="rightPanel">
+    <div class="panel-section" style="flex: 1;">
+      <h3 class="panel-section-title" style="color: #fca5a5;">📋 진급 소요 조합표</h3>
+      <div class="panel-content" id="combineTableList" style="display:flex; flex-direction:column; gap:6px;"></div>
+    </div>
+    <hr>
+    <div class="panel-section" style="flex: 1.2;">
+      <h3 class="panel-section-title" style="color: #86efac;">👔 우리 부서 인원 명단</h3>
+      <div style="font-size:11px; color:#94a3b8; text-align:center; margin-bottom:5px;">현재 스펙 (기본 + 연봉 + 시너지)</div>
+      <div class="panel-content" id="workerInfo"></div>
+    </div>
+    <hr>
+    
+    <div class="panel-section" style="margin-bottom: 5px;">
+      <h3 class="panel-section-title" style="color: #38bdf8; margin-bottom:5px;">🎒 보유 사내 비품 (장비)</h3>
+      <div class="inv-grid">
+        <div class="inv-slot">⌨️<div class="inv-count" id="inv_keyboard">0</div></div>
+        <div class="inv-slot">🎧<div class="inv-count" id="inv_headphone">0</div></div>
+        <div class="inv-slot">🖥️<div class="inv-count" id="inv_monitor">0</div></div>
+        <div class="inv-slot">☕<div class="inv-count" id="inv_coffee">0</div></div>
+      </div>
+    </div>
+    
+    <div class="panel-section" style="flex: 0.8;">
+      <h3 class="panel-section-title" style="color: #cbd5e1;">📜 업무 일지 (로그)</h3>
+      <div class="panel-content" id="log" style="color: #94a3b8; font-size:13px;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const firebaseConfig = { apiKey: "", authDomain: "", databaseURL: "", projectId: "", storageBucket: "", messagingSenderId: "", appId: "" };
+let useGlobalRanking = false; let database;
+if (firebaseConfig.apiKey !== "") { try { firebase.initializeApp(firebaseConfig); database = firebase.database(); useGlobalRanking = true; } catch (e) {} }
+
+let gameScale = 1;
+function resizeGame() {
+  const container = document.getElementById('gameContainer');
+  const targetWidth = 1710; const targetHeight = 850;
+  const scaleX = window.innerWidth / targetWidth; const scaleY = window.innerHeight / targetHeight;
+  gameScale = Math.min(scaleX, scaleY); if(gameScale > 1) gameScale = 1; 
+  container.style.transform = `scale(${gameScale})`;
+}
+window.addEventListener('resize', resizeGame); resizeGame(); 
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+const bgCanvas = document.createElement('canvas');
+bgCanvas.width = 1000; bgCanvas.height = 820;
+const bgCtx = bgCanvas.getContext('2d');
+bgCtx.imageSmoothingEnabled = false;
+
+// 게임 운영 핵심 데이터
+let gold = 1000; let wave = 1; let timer = 60; let upgrade = 0; let gameSpeed = 1; let gameStarted = false; let currentPlayerName = "익명의 직장인"; 
+let synergyBonusDmg = 0; let synergyBonusSpd = 1; let workersChanged = false;
+let selectedWorkers = []; let isBoxSelecting = false; let isDraggingWorkers = false; let startX = 0, startY = 0; let lastMouseX = 0, lastMouseY = 0; 
+let bossSpawnedThisWave = false; let isRewardModalOpen = false; let isHiddenModalOpen = false; let isFullShopOpen = false;
+let workers = []; const monsters = []; const bullets = [];
+let meteors = []; 
+let guardBuffTimer = 0; let sirenTimer = 0;
+
+let monsterSpawnCooldown = 0;
+let pendingRewardGold = 0;
+let rewardCountdown = 10;
+let rewardIntervalId = null;
+
+let miniBossSpawnedThisWave = false;
+const miniBossRounds = [15, 25, 35, 65];
+const miniBossHP = { 15: 150000, 25: 1000000, 35: 5000000, 65: 2000000000 };
+const miniBossNames = { 15: '중간 관리자(강시)', 25: '깐깐한 부서장(미라)', 35: '실적 압박(가고일)', 65: '감사팀장(사신)' };
+
+// 특수 시스템 변수
+const boxes = []; const traps = []; const embezzlementLogs = [];
+let screenShakeDuration = 0; let isPlacingTrapMode = false;
+
+// 장비 패시브 전역 데이터 구조
+const equipmentStats = { keyboardCount: 0, critChance: 0, rangeBonus: 0, bossDmgMultiplier: 1.0 };
+
+// 💡 보스 체력 세팅
+const bossHP = { 
+  10: 60000, 
+  20: 350000, 
+  30: 1800000, 
+  40: 9000000, 
+  50: 50000000, 
+  60: 150000000, 
+  70: 500000000, 
+  80: 1500000000 
+};
+const bossNames = { 
+  10: '악성 민원인(오크)', 20: '진상남 고객(맹독)', 30: '악덕 거래처(사신)', 
+  40: '꼰대 팀장(흑기사)', 50: '최상위 갑질러(베히모스)', 60: '낙하산 전무이사(킹슬라임)',
+  70: '독단적인 부사장(타이탄)', 80: '최종 흑막 회장님(명계의 흑룡)'
+};
+
+const workerTypes = [
+  {name:'인턴', chance:59.61, dmg:5, range:120, color:'#cbd5e1', sell:10, req:5},
+  {name:'사원', chance:25, dmg:11, range:130, color:'#38bdf8', sell:15, req:6}, 
+  {name:'주임', chance:10, dmg:22, range:140, color:'#f97316', sell:25, req:7}, 
+  {name:'대리', chance:3.5, dmg:45, range:150, color:'#c084fc', sell:50, req:8}, 
+  {name:'과장', chance:1, dmg:85, range:170, color:'#f472b6', sell:100, req:9}, 
+  {name:'부장', chance:0.4, dmg:190, range:190, color:'#fbbf24', sell:250, req:10}, 
+  {name:'이사', chance:0.2, dmg:420, range:230, color:'#f87171', sell:600, req:11}, 
+  {name:'대표', chance:0.1, dmg:950, range:280, color:'#fde047', sell:1500, req:0},
+  {name:'투자자', chance:0.09, dmg:2500, range:350, color:'#ff4500', sell:5000, req:0},
+  {name:'외국바이어', chance:0.06, dmg:5000, range:450, color:'#a855f7', sell:8000, req:0},
+  {name:'❓ 전설 히든', chance:0.04, dmg:0, range:0, color:'#f43f5e', sell:0, req:0} 
+];
+
+const hiddenTypes = [
+  {name:'청소부', chance:0, dmg:4000, range:450, color:'#0ea5e9', sell:10000, req:0, skillDesc:'🧹 [스킬: 분노의 빗자루]\n게이지 800번 달성 시 몬스터 5마리를 맵에서 즉시 쓸어버립니다!'},
+  {name:'경비원', chance:0, dmg:4000, range:450, color:'#3f6212', sell:10000, req:0, skillDesc:'🔦 [스킬: 철통 방어]\n게이지 800번 달성 시 15초간 전 직원의 공격력이 80% 폭증합니다!'},
+  {name:'보안팀장', chance:0, dmg:4000, range:450, color:'#1e293b', sell:10000, req:0, skillDesc:'🚨 [스킬: 비상 경보]\n게이지 800번 달성 시 화면이 점멸하며 일반 몬스터 15마리를 즉결 처형합니다!'},
+  {name:'안내원', chance:0, dmg:4000, range:450, color:'#ec4899', sell:10000, req:0, skillDesc:'👑 [스킬: VIP 영접]\n게이지 없이, 안내원이 채용되는 즉시 맵에 [대표] 1명을 추가로 영입합니다!'},
+  {name:'세무사', chance:0, dmg:4000, range:450, color:'#14b8a6', sell:10000, req:0, skillDesc:'💰 [스킬: 완벽한 절세]\n게이지 1200번 달성 시 회사 운영비 10,000G를 즉시 입금합니다!'},
+  {name:'얼음신룡', chance:0, dmg:35000, range:500, color:'#93c5fd', sell:50000, req:0, skillDesc:'❄️ [스킬: 쌍룡빙결 & 절대영도]\n기본공격 3.5만! 두 갈래 얼음을 발사하며 40초마다 적 10초 빙결!'},
+  {name:'탱크', chance:0, dmg:50000, range:550, color:'#a3e635', sell:200000, req:0, skillDesc:'💥 [스킬: 무자비한 포격]\n경비/세무/보안/청소/안내 직원이 모두 모여 만들어진 결전병기. 엄청난 데미지!'}
+];
+
+// ==========================================
+// 2. 오디오 시스템
+// ==========================================
+let audioCtx = null; let bgmEnabled = true; let bgmIntervalId = null; let bgmStep = 0;
+function initAudio() { if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) { return; } } if (audioCtx && audioCtx.state === 'suspended') { audioCtx.resume().catch(e => {}); } }
+document.body.addEventListener('click', initAudio, { once: true }); document.body.addEventListener('touchstart', initAudio, { once: true }); 
+
+const bgmBassSequence = [110, 110, 130.81, 110, 146.83, 110, 164.81, 130.81, 110, 110, 130.81, 110, 196.00, 164.81, 146.83, 130.81]; 
+const bgmMelodySequence = [440, 0, 493.88, 523.25, 0, 587.33, 392.00, 440, 0, 523.25, 587.33, 659.25, 0, 523.25, 493.88, 440];
+
+function startBGM() { if (!bgmEnabled || !gameStarted || isRewardModalOpen || isHiddenModalOpen) { stopBGM(); return; } if (bgmIntervalId) return; bgmIntervalId = setInterval(() => { if (!gameStarted || isRewardModalOpen || isHiddenModalOpen || !bgmEnabled || !audioCtx) { stopBGM(); return; } try { if (audioCtx.state === 'suspended') audioCtx.resume(); const now = audioCtx.currentTime; const bassFreq = bgmBassSequence[bgmStep % bgmBassSequence.length]; if (bassFreq > 0) { const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain(); osc.type = 'triangle'; osc.frequency.setValueAtTime(bassFreq, now); gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22); osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.22); } if (bgmStep % 2 === 0) { const melFreq = bgmMelodySequence[(bgmStep / 2) % bgmMelodySequence.length]; if (melFreq > 0) { const mOsc = audioCtx.createOscillator(); const mGain = audioCtx.createGain(); mOsc.type = 'sine'; mOsc.frequency.setValueAtTime(melFreq, now); mGain.gain.setValueAtTime(0.04, now); mGain.gain.exponentialRampToValueAtTime(0.001, now + 0.3); mOsc.connect(mGain); mGain.connect(audioCtx.destination); mOsc.start(now); mOsc.stop(now + 0.3); } } bgmStep++; } catch(e) {} }, 220); }
+function stopBGM() { if (bgmIntervalId) { clearInterval(bgmIntervalId); bgmIntervalId = null; } }
+function toggleBGM() { initAudio(); bgmEnabled = !bgmEnabled; const btn = document.getElementById('bgmBtn'); if (bgmEnabled) { btn.innerText = '🎵 BGM: ON'; btn.classList.remove('accent'); btn.classList.add('save-btn'); if (gameStarted && !isRewardModalOpen && !isHiddenModalOpen) startBGM(); } else { btn.innerText = '🔇 BGM: OFF'; btn.classList.remove('save-btn'); btn.classList.add('accent'); stopBGM(); } }
+function playSound(type) { 
+  initAudio(); if (!audioCtx) return; 
+  try { 
+    if (audioCtx.state === 'suspended') audioCtx.resume(); 
+    const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain(); 
+    osc.connect(gain); gain.connect(audioCtx.destination); const now = audioCtx.currentTime; 
+    
+    if (type === 'summon') { 
+      osc.type = 'triangle'; osc.frequency.setValueAtTime(300, now); osc.frequency.exponentialRampToValueAtTime(600, now + 0.15); gain.gain.setValueAtTime(0.2, now); gain.gain.linearRampToValueAtTime(0, now + 0.15); osc.start(now); osc.stop(now + 0.15); 
+    } 
+    else if (type === 'hit') { 
+      osc.type = 'square'; osc.frequency.setValueAtTime(600, now); osc.frequency.exponentialRampToValueAtTime(100, now + 0.05); gain.gain.setValueAtTime(0.04, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05); osc.start(now); osc.stop(now + 0.05); 
+    } 
+    else if (type === 'upgrade') { 
+      osc.type = 'sine'; osc.frequency.setValueAtTime(400, now); osc.frequency.setValueAtTime(600, now + 0.08); osc.frequency.setValueAtTime(800, now + 0.16); gain.gain.setValueAtTime(0.2, now); gain.gain.linearRampToValueAtTime(0, now + 0.25); osc.start(now); osc.stop(now + 0.25); 
+    } 
+    else if (type === 'boss') { 
+      osc.type = 'sawtooth'; osc.frequency.setValueAtTime(90, now); osc.frequency.linearRampToValueAtTime(110, now + 0.4); gain.gain.setValueAtTime(0.3, now); gain.gain.linearRampToValueAtTime(0, now + 0.4); osc.start(now); osc.stop(now + 0.4); 
+    } 
+    else if (type === 'legend') { 
+      osc.type = 'square'; const notes = [523.25, 659.25, 783.99, 1046.50]; notes.forEach((freq, idx) => osc.frequency.setValueAtTime(freq, now + idx * 0.08)); gain.gain.setValueAtTime(0.2, now); gain.gain.linearRampToValueAtTime(0, now + 0.4); osc.start(now); osc.stop(now + 0.4); 
+    } 
+    else if (type === 'hidden') { 
+      osc.type = 'sawtooth'; const notes = [1046.50, 1318.51, 1567.98, 2093.00]; notes.forEach((freq, idx) => osc.frequency.setValueAtTime(freq, now + idx * 0.1)); gain.gain.setValueAtTime(0.25, now); gain.gain.linearRampToValueAtTime(0, now + 0.6); osc.start(now); osc.stop(now + 0.6); 
+    } 
+    else if (type === 'gameover') { 
+      osc.type = 'sawtooth'; osc.frequency.setValueAtTime(300, now); osc.frequency.linearRampToValueAtTime(100, now + 0.8); gain.gain.setValueAtTime(0.5, now); gain.gain.linearRampToValueAtTime(0, now + 0.8); osc.start(now); osc.stop(now + 0.8); 
+    } 
+  } catch(e) {} 
+}
+
+// ==========================================
+// 3. UI 탭 및 모달 관리 (대형 상점 모달 추가)
+// ==========================================
+function openFullShop() {
+    if (!gameStarted) return;
+    document.getElementById('fullShopModal').style.display = 'flex';
+    document.getElementById('shopGoldText').innerText = gold; // 오픈 시 골드 동기화
+    isFullShopOpen = true;
+    playSound('upgrade');
+}
+function closeFullShop() {
+    document.getElementById('fullShopModal').style.display = 'none';
+    isFullShopOpen = false;
+}
+
+function log(text){ const div = document.getElementById('log'); div.innerHTML = `<div style="margin-bottom:4px; padding-bottom:4px; border-bottom:1px dashed #1e293b;">${text}</div>` + div.innerHTML; }
+function celebrate(text){ const c = document.getElementById('celebrate'); c.innerText = text || "🎉 대박! 인재 영입 성공 🎉"; c.style.display = 'block'; setTimeout(() => c.style.display = 'none', 1800); }
+function closeHiddenModal() { document.getElementById('hiddenModal').style.display = 'none'; isHiddenModalOpen = false; if (bgmEnabled && gameStarted) startBGM(); }
+function openStartModal() { if (gameStarted) return; document.getElementById('startModal').style.display = 'block'; document.getElementById('startPlayerName').value = ''; setTimeout(() => document.getElementById('startPlayerName').focus(), 100); }
+function closeStartModal() { document.getElementById('startModal').style.display = 'none'; }
+function lockLandscapeAndFullscreen() { try { let docEl = document.documentElement; let requestFullscreen = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen || docEl.msRequestFullscreen; if (requestFullscreen) { requestFullscreen.call(docEl).then(() => { if (screen.orientation && screen.orientation.lock) { screen.orientation.lock("landscape").catch(err => {}); } }).catch(err => {}); } } catch (e) {} }
+document.getElementById('startPlayerName').addEventListener('keypress', function(e) { if (e.key === 'Enter') confirmStartGame(); });
+
+function confirmStartGame() { const nameInput = document.getElementById('startPlayerName').value.trim(); currentPlayerName = nameInput !== "" ? nameInput : "익명의 직장인"; document.getElementById('startModal').style.display = 'none'; lockLandscapeAndFullscreen(); startGame(); }
+function startGame() { if (gameStarted) return; gold = 1000; wave = 1; timer = 60; upgrade = 0; workers.length = 0; monsters.length = 0; bullets.length = 0; meteors.length = 0; selectedWorkers.length = 0; boxes.length = 0; traps.length = 0; embezzlementLogs.length = 0; equipmentStats.keyboardCount = 0; equipmentStats.critChance = 0; equipmentStats.rangeBonus = 0; equipmentStats.bossDmgMultiplier = 1.0; bossSpawnedThisWave = false; isRewardModalOpen = false; isHiddenModalOpen = false; guardBuffTimer = 0; sirenTimer = 0; monsterSpawnCooldown = 0; isPlacingTrapMode = false; workersChanged = true; miniBossSpawnedThisWave = false; document.getElementById('bossRewardModal').style.display = 'none'; document.getElementById('resultModal').style.display = 'none'; document.getElementById('rankingModal').style.display = 'none'; gameStarted = true; log(`📁 [${currentPlayerName}]님의 부서 가동! 80라운드 최종 회장님 격퇴가 목표입니다.`); if (bgmEnabled) startBGM(); }
+function restartGame() { if (confirm("정말 게임을 다시 시작하시겠습니까? 현재 진행 상황이 초기화됩니다.")) { gameStarted = false; stopBGM(); log("🔄 게임을 초기화하고 재시작을 준비합니다."); openStartModal(); } }
+function endGame(isClear) { gameStarted = false; stopBGM(); playSound(isClear ? 'legend' : 'gameover'); if (isClear) { document.getElementById('resTitle').innerHTML = "<span style='color:#fde047; font-size:28px;'>🎉 축하합니다! 🎉</span><br><br>최종 회장님을 실각시키고 신임 회장으로 취임하셨습니다! 대규모 클리어 완료!"; } else { document.getElementById('resTitle').innerText = "🚨 회사 파산 (게임 오버)"; document.getElementById('resTitle').style.color = "#ef4444"; } document.getElementById('resWave').innerText = wave; document.getElementById('resultModal').style.display = 'block'; }
+function closeResultModal() { document.getElementById('resultModal').style.display = 'none'; }
+
+function saveGame() { 
+  if(!gameStarted || isHiddenModalOpen) { log("❌ 게임이 진행 중일 때만 저장할 수 있습니다."); return; } 
+  const savedWorkers = workers.map(w => ({ x: w.x, y: w.y, typeName: w.typeName, gauge: w.gauge, skillTimer: w.skillTimer })); 
+  const gameData = { gold, wave, timer, upgrade, workers: savedWorkers, playerName: currentPlayerName, equipmentStats }; 
+  localStorage.setItem('office_defense_save_v3', JSON.stringify(gameData)); log(`💾 [데이터 저장] ${currentPlayerName}님의 시스템 장비 정보 포함 세이브 완료.`); playSound('upgrade'); 
+}
+
+function loadGame() { 
+  initAudio(); const rawData = localStorage.getItem('office_defense_save_v3'); if(!rawData) { log("❌ 저장된 V3 세이브 데이터가 존재하지 않습니다."); return; } 
+  const gameData = JSON.parse(rawData); 
+  gold = parseInt(gameData.gold); if (isNaN(gold)) gold = 1000;
+  monsters.length = 0; bullets.length = 0; meteors.length = 0; guardBuffTimer = 0; sirenTimer = 0; boxes.length = 0; traps.length = 0; embezzlementLogs.length = 0;
+  wave = gameData.wave; timer = gameData.timer; upgrade = gameData.upgrade; currentPlayerName = gameData.playerName || "익명의 직장인"; 
+  if (gameData.equipmentStats) Object.assign(equipmentStats, gameData.equipmentStats);
+  workers = gameData.workers.map(w => { const originalType = workerTypes.find(t => t.name === w.typeName) || hiddenTypes.find(t => t.name === w.typeName); return { x: w.x, y: w.y, type: originalType || workerTypes[0], typeName: w.typeName, cooldown: 0, attackAnim: 0, gauge: w.gauge || 0, skillTimer: w.skillTimer || 0 }; }); 
+  workersChanged = true; selectedWorkers = []; bossSpawnedThisWave = false; miniBossSpawnedThisWave = false; gameStarted = true; isRewardModalOpen = false; isHiddenModalOpen = false; document.getElementById('bossRewardModal').style.display = 'none'; document.getElementById('resultModal').style.display = 'none'; document.getElementById('startModal').style.display = 'none'; document.getElementById('hiddenModal').style.display = 'none'; log(`📂 [데이터 로드] 업무에 무사 복귀하셨습니다.`); playSound('legend'); startBGM(); 
+}
+
+function saveRanking() { const rankData = { name: currentPlayerName, wave: wave }; if (useGlobalRanking && database) { const newRankRef = database.ref('rankings_v3').push(); newRankRef.set({ ...rankData, timestamp: firebase.database.ServerValue.TIMESTAMP }).then(() => { document.getElementById('resultModal').style.display = 'none'; showRanking(); }).catch(err => { saveLocalRanking(rankData); }); } else { saveLocalRanking(rankData); } }
+function saveLocalRanking(rankData) { let rankings = JSON.parse(localStorage.getItem('office_defense_ranks_v3') || '[]'); rankings.push(rankData); rankings.sort((a, b) => b.wave - a.wave); rankings = rankings.slice(0, 10); localStorage.setItem('office_defense_ranks_v3', JSON.stringify(rankings)); document.getElementById('resultModal').style.display = 'none'; showRanking(); }
+function showRanking() { const list = document.getElementById('rankingList'); const modeText = document.getElementById('rankModeText'); document.getElementById('rankingModal').style.display = 'block'; if (useGlobalRanking && database) { modeText.innerText = "(글로벌 서버 모드 🌐)"; list.innerHTML = "<p style='color:#fde047; margin:20px 0;'>데이터를 불러오는 중... 📡</p>"; database.ref('rankings_v3').orderByChild('wave').limitToLast(10).once('value', snapshot => { let rankings = []; snapshot.forEach(child => { rankings.push(child.val()); }); rankings.reverse(); renderRankingList(rankings); }).catch(err => { list.innerHTML = "<p style='color:#ef4444; margin:20px 0;'>서버 랭킹을 불러오는데 실패했습니다.</p>"; }); } else { modeText.innerText = "(개인 기기 모드 🏠)"; modeText.style.color = "#cbd5e1"; let rankings = JSON.parse(localStorage.getItem('office_defense_ranks_v3') || '[]'); renderRankingList(rankings); } }
+function renderRankingList(rankings) { const list = document.getElementById('rankingList'); if (rankings.length === 0) { list.innerHTML = "<p style='color:#94a3b8; font-size:13px; margin: 20px 0;'>아직 등록된 명예의 전당 기록이 없습니다.</p>"; } else { list.innerHTML = rankings.map((r, i) => { let medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `[${i+1}위]`; let nameColor = i < 3 ? "#fde047" : "#cbd5e1"; return `<div class="rank-item"><span style="color:${nameColor}">${medal} ${r.name}</span><span>${r.wave} 라운드</span></div>`; }).join(''); } }
+function closeRanking() { document.getElementById('rankingModal').style.display = 'none'; }
+
+function updateUI() { 
+  if (isNaN(gold)) gold = 0;
+  document.getElementById('gold').innerText = gold; 
+  if (isFullShopOpen) document.getElementById('shopGoldText').innerText = gold; // 상점 골드 업데이트 연동
+
+  document.getElementById('wave').innerText = wave; document.getElementById('monsterCount').innerText = monsters.length; document.getElementById('timer').innerText = Math.max(0, Math.ceil(timer)); document.getElementById('upgrade').innerText = upgrade; 
+  
+  document.getElementById('inv_keyboard').innerText = equipmentStats.keyboardCount;
+  document.getElementById('inv_headphone').innerText = equipmentStats.critChance > 0 ? `${Math.round(equipmentStats.critChance * 100)}%` : '0';
+  document.getElementById('inv_monitor').innerText = equipmentStats.rangeBonus;
+  document.getElementById('inv_coffee').innerText = equipmentStats.bossDmgMultiplier > 1 ? `${equipmentStats.bossDmgMultiplier.toFixed(1)}x` : '0';
+
+  const synList = document.getElementById('synergyList'); if (guardBuffTimer > 0) { synList.innerHTML = `<span class="buff-active">🔥 경비원 철통 방어! (공격력 +80%) - ${Math.ceil(guardBuffTimer)}초 남음</span>`; } else if (synergyBonusDmg > 0 || synergyBonusSpd > 1) { synList.innerHTML = `⚔️ 버프: +${synergyBonusDmg} | ⚡ 속도: x${synergyBonusSpd.toFixed(2)}`; } else { synList.innerHTML = '적용중인 고위직 시너지 없음'; } 
+  
+  const counts = {}; workers.forEach(w => counts[w.typeName] = (counts[w.typeName] || 0) + 1); 
+  const combineDiv = document.getElementById('combineTableList'); combineDiv.innerHTML = workerTypes.slice(0, 7).map((t, i) => { const nextType = workerTypes[i + 1]; const currentCount = counts[t.name] || 0; const isCombinable = currentCount >= t.req; const badgeHtml = isCombinable ? `<span class="combine-badge">조합 가능!</span>` : ''; return `<div class="table-item" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; margin-bottom: 4px; border-left: 3px solid ${t.color}; background: ${isCombinable ? 'rgba(34, 197, 94, 0.15)' : '#0f172a'};"> <div style="display: flex; align-items: center; gap: 6px;"> <span style="color:${t.color}; font-weight:bold; font-size:14px;">${t.name}</span> <span style="background:#1e293b; color:${isCombinable ? '#4ade80' : '#cbd5e1'}; font-size:12px; padding:2px 6px; border-radius:4px; border:1px solid #334155;">${currentCount} / ${t.req}명</span> ${badgeHtml} </div> <span style="color:#64748b; font-weight:bold;">➔</span> <span style="color:${nextType.color}; font-weight:bold; font-size:14px;">${nextType.name}</span> </div>`; }).join(''); 
+  
+  const wInfo = document.getElementById('workerInfo'); 
+  const allTypesToDisplay = [...workerTypes.filter(t => t.name !== '❓ 전설 히든'), ...hiddenTypes]; 
+  wInfo.innerHTML = allTypesToDisplay.map(t => { 
+    const c = counts[t.name] || 0; 
+    if (c === 0) return '';
+    
+    let baseDmg = t.dmg;
+    let totalBonus = upgrade + synergyBonusDmg;
+    let finalDmg = baseDmg + totalBonus;
+    if (guardBuffTimer > 0) finalDmg = Math.floor(finalDmg * 1.8);
+    let actualBonus = finalDmg - baseDmg;
+    
+    let dmgDisplay = actualBonus > 0 ? `⚔️${baseDmg} <span style="color:#4ade80; font-weight:normal;">(+${actualBonus})</span>` : `⚔️${baseDmg}`;
+
+    let shortSkill = "";
+    if (t.name === '대표') shortSkill = `<span style="font-size:11px; color:#f87171;">⚡ 30%: 적 5초 점화</span>`;
+    if (t.name === '투자자') shortSkill = `<span style="font-size:11px; color:#fb923c;">☄️ 20%: 무작위 메테오 3발</span>`;
+    if (t.name === '외국바이어') shortSkill = `<span style="font-size:11px; color:#a855f7;">💰 0.02%: 100G + 전설소환</span>`;
+    if (t.name === '청소부') shortSkill = `<span style="font-size:11px; color:#0ea5e9;">🧹 800타: 적 5마리 빗자루질</span>`;
+    if (t.name === '경비원') shortSkill = `<span style="font-size:11px; color:#4ade80;">🔦 800타: 15초 공80% 증가</span>`;
+    if (t.name === '보안팀장') shortSkill = `<span style="font-size:11px; color:#ef4444;">🚨 800타: 일반몹 15 즉결처형</span>`;
+    if (t.name === '안내원') shortSkill = `<span style="font-size:11px; color:#ec4899;">👑 영입시: 대표 1명 추가지급</span>`;
+    if (t.name === '세무사') shortSkill = `<span style="font-size:11px; color:#14b8a6;">💰 1200타: 10,000G 절세입금</span>`;
+    if (t.name === '얼음신룡') shortSkill = `<span style="font-size:11px; color:#93c5fd;">❄️ 40초: 전체 10초 빙결</span>`;
+    if (t.name === '탱크') shortSkill = `<span style="font-size:11px; color:#a3e635;">💥 무자비한 5만 포격</span>`;
+
+    return `<div class="table-item" style="flex-direction:column; align-items:flex-start; padding: 8px 10px;">
+        <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
+          <div><b style="color:${t.color}">${t.name}</b><span class="dmg-text" style="margin-left:8px;">${dmgDisplay}</span></div>
+          <span class="table-count" style="color:${t.color}">${c}명</span>
+        </div>
+        ${shortSkill ? `<div style="margin-top:4px; margin-left:2px; font-weight:bold;">${shortSkill}</div>` : ''}
+      </div>`; 
+  }).join(''); 
+}
+
+// ==========================================
+// 4. 대형 사내 상점 비즈니스 로직
+// ==========================================
+function buyShopItem(itemType) {
+  if (!gameStarted || isRewardModalOpen || isHiddenModalOpen) return;
+  
+  if (itemType === 'box') {
+    if (gold < 750) { log("❌ 블라인드 채용비가 모자랍니다! (750G 필요)"); return; }
+    gold -= 750;
+    const bx = 150 + Math.random() * 650; const by = 150 + Math.random() * 450;
+    boxes.push({ x: bx, y: by, timer: 10, particles: [] });
+    log("📦 [상점 스킬] 블라인드 채용 박스가 맵에 투하되었습니다! (10초 뒤 개봉)");
+    playSound('summon'); 
+    // closeFullShop(); 제거: 연속 구매 유지
+  } 
+  else if (itemType === 'trap') {
+    if (gold < 1000) { log("❌ 마의 탕비실 구축 자금이 부족합니다! (1000G 필요)"); return; }
+    gold -= 1000;
+    isPlacingTrapMode = true;
+    log("☕ [설치 대기] 마우스로 맵 트랙 내부나 원하는 곳을 클릭해 탕비실을 배치하세요.");
+    closeFullShop(); // 탕비실은 마우스로 맵을 클릭해야 하므로 반드시 상점 창이 닫혀야 합니다.
+  } 
+  else if (itemType === 'fraud') {
+    gold += 1500;
+    embezzlementLogs.push(wave + 3);
+    log(`💸 [위험한 선택] 회삿돈 1500G를 은밀히 유용했습니다! <b style='color:#f87171;'>정확히 라운드 ${wave+3} 시작 시 감사팀이 3000G를 압류합니다!</b>`);
+    playSound('upgrade'); 
+    // closeFullShop(); 제거
+  } 
+  else if (itemType === 'roulette') {
+    if (gold < 2500) { log("❌ 회장님 방 문을 열 골드가 부족합니다. (2500G 필요)"); return; }
+    gold -= 2500;
+    screenShakeDuration = 45; 
+    const rand = Math.random();
+    if (rand < 0.25) { 
+      let promoCount = 0;
+      for (let i = 0; i < 5; i++) {
+        if (workers.length === 0) break;
+        let w = workers[Math.floor(Math.random() * workers.length)];
+        let idx = workerTypes.findIndex(t => t.name === w.typeName);
+        if (idx >= 0 && idx < 6) { w.type = workerTypes[idx + 1]; w.typeName = w.type.name; promoCount++; }
+      }
+      log(`😡 [러시안룰렛: 대박] 회장님이 승진 보너스를 승인하여 무작위 직원 ${promoCount}명이 강제 특진했습니다!`);
+      celebrate("🎉 회장님 기분 최고! 승진 잔치 🎉"); playSound('legend');
+    } else if (rand < 0.50) { 
+      gold += 750; log("😡 [러시안룰렛: 평타] 특별 성과급 명목으로 750G가 보전되었습니다.");
+    } else if (rand < 0.75) { 
+      timer = 10; log("😡 [러시안룰렛: 경고] 회장님이 조기 퇴근 명령을 내려 남은 시간이 즉시 10초로 줄었습니다!");
+      playSound('boss');
+    } else { 
+      let fireCount = 0;
+      for (let i = 0; i < 3; i++) {
+        if (workers.length === 0) break;
+        let idx = Math.floor(Math.random() * workers.length);
+        workers.splice(idx, 1); fireCount++;
+      }
+      log(`😡 [러시안룰렛: 쪽박] 회장님이 극대노하여 구조조정을 강행, 부서 인원 ${fireCount}명이 즉시 짐을 싸 떠났습니다!`);
+      selectedWorkers = []; workersChanged = true; playSound('gameover');
+    }
+    // closeFullShop(); 제거
+  }
+  else if (itemType === 'keyboard') {
+    if (gold < 2500) { log("❌ 청축 키보드 구매비가 모자랍니다. (2500G)"); return; }
+    gold -= 2500; equipmentStats.keyboardCount++; log("⌨️ [비품 승인] 청축 기계식 키보드 보급! 전원 공격속도 +15% 누적!");
+    playSound('upgrade');
+  } 
+  else if (itemType === 'headphone') {
+    if (gold < 4000) { log("❌ 헤드폰 예산이 부족합니다. (4000G)"); return; }
+    gold -= 4000; equipmentStats.critChance += 0.10; log("🎧 [비품 승인] 노이즈 캔슬링 헤드폰 세팅! 크리티컬 확률 10% 추가 해제!");
+    playSound('upgrade');
+  } 
+  else if (itemType === 'monitor') {
+    if (gold < 5000) { log("❌ 듀얼 모니터 예산이 없습니다. (5000G)"); return; }
+    gold -= 5000; equipmentStats.rangeBonus += 25; log("🖥️ [비품 승인] 사제 듀얼 모니터 완료! 전 부서 사거리 +25 영구 확장!");
+    playSound('upgrade');
+  } 
+  else if (itemType === 'coffee') {
+    if (gold < 10000) { log("❌ 황금 믹스커피 발주비 부족! (10000G)"); return; }
+    gold -= 10000; equipmentStats.bossDmgMultiplier += 0.5; log("☕ [비품 승인] 황금 믹스커피 무제한 보급! 보스 데미지 1.5배 폭증!");
+    playSound('legend');
+  }
+  
+  workersChanged = true; updateUI();
+}
+
+function triggerGuideSkill(originX, originY) {
+    const ceoType = workerTypes.find(t => t.name === '대표'); 
+    const cx = 800 + (Math.random() * 40 - 20); 
+    const cy = 180 + (Math.random() * 40 - 20); 
+    workers.push({ x: cx, y: cy, type: ceoType, typeName: ceoType.name, cooldown: 0, attackAnim: 0, gauge: 0, skillTimer: 0 });
+    log(`👑 [VIP 영접] 안내원의 특수 스킬 발동! [대표]가 맵에 합류했습니다.`);
+}
+
+function randomWorker(){ const total = workerTypes.reduce((a, b) => a + b.chance, 0); let r = Math.random() * total; for(let t of workerTypes){ r -= t.chance; if(r <= 0) return t; } return workerTypes[0]; }
+function summonWorker(){ 
+  initAudio(); if(!gameStarted || isRewardModalOpen || isHiddenModalOpen) return; if(gold < 20) { log(`❌ 회사 운영비가 부족합니다! (채용비용 20G)`); return; } gold -= 20; 
+  let type = randomWorker(); 
+  if (type.name === '❓ 전설 히든') { 
+    type = hiddenTypes[Math.floor(Math.random() * 6)]; 
+    isHiddenModalOpen = true; stopBGM(); 
+    document.getElementById('hiddenCharName').innerText = `[${type.name}]`; document.getElementById('hiddenCharName').style.color = type.color; document.getElementById('hiddenSkillDesc').innerText = type.skillDesc; document.getElementById('hiddenModal').style.display = 'block'; 
+    log(`✨ [전설 히든] 전설의 <span style="color:${type.color}">[${type.name}]</span> 영입 완료!`); celebrate(`✨ 전설 강림! ${type.name} 영입 ✨`); playSound('hidden'); 
+  } else if (type.name === '투자자') { log(`🔥 기적! 전설의 <span style="color:${type.color}">'투자자'</span>가 등장했습니다!`); celebrate("🔥 전설의 투자자 강림 🔥"); playSound('hidden'); } 
+  else if (type.name === '외국바이어') { log(`✈️ 잭팟! 글로벌 큰손 <span style="color:${type.color}">'외국바이어'</span>가 방한했습니다!`); celebrate("✈️ 외국바이어 방한 ✈️"); playSound('hidden'); } 
+  else { log(`🎲 [채용] <span style="color:${type.color}">${type.name}</span> 영입! (${type.chance}%)`); if(['부장', '이사', '대표'].includes(type.name)){ celebrate(`🎉 초특급! ${type.name} 영입 성공 🎉`); playSound('legend'); } else { playSound('summon'); } } 
+  
+  let spawnX, spawnY; 
+  if (['부장', '이사', '대표', '투자자', '외국바이어', '청소부', '경비원', '보안팀장', '안내원', '세무사'].includes(type.name)) { spawnX = 800 + (Math.random() * 40 - 20); spawnY = 180 + (Math.random() * 40 - 20); } 
+  else { spawnX = canvas.width / 2 + (Math.random() * 160 - 80); spawnY = canvas.height / 2 + (Math.random() * 160 - 80); } 
+  
+  workers.push({ x: spawnX, y: spawnY, type, typeName: type.name, cooldown: 0, attackAnim: 0, gauge: 0, skillTimer: 0 }); 
+  
+  if (type.name === '안내원') { triggerGuideSkill(spawnX, spawnY); } 
+  workersChanged = true; 
+}
+
+function combineWorker() { 
+  if (!gameStarted || isRewardModalOpen || isHiddenModalOpen) return; 
+  
+  let ceoCount = workers.filter(w=>w.typeName==='대표').length; 
+  let invCount = workers.filter(w=>w.typeName==='투자자').length; 
+  let buyCount = workers.filter(w=>w.typeName==='외국바이어').length; 
+  let dirCount = workers.filter(w=>w.typeName==='이사').length; 
+  
+  let countGuard = workers.filter(w=>w.typeName==='경비원').length;
+  let countTax = workers.filter(w=>w.typeName==='세무사').length;
+  let countSec = workers.filter(w=>w.typeName==='보안팀장').length;
+  let countClean = workers.filter(w=>w.typeName==='청소부').length;
+  let countGuide = workers.filter(w=>w.typeName==='안내원').length;
+
+  if (countGuard >= 1 && countTax >= 1 && countSec >= 1 && countClean >= 1 && countGuide >= 1) {
+      let consumed = { '경비원': 1, '세무사': 1, '보안팀장': 1, '청소부': 1, '안내원': 1 };
+      for (let k in consumed) { 
+          let needed = consumed[k]; 
+          for (let i = workers.length - 1; i >= 0 && needed > 0; i--) { 
+              if (workers[i].typeName === k) { workers.splice(i, 1); needed--; } 
+          } 
+      }
+      selectedWorkers = []; 
+      let spawnX = canvas.width / 2; let spawnY = canvas.height / 2; 
+      let tankType = hiddenTypes.find(t=>t.name==='탱크'); 
+      workers.push({ x: spawnX, y: spawnY, type: tankType, typeName: tankType.name, cooldown: 0, attackAnim: 0, gauge: 0, skillTimer: 0 }); 
+      workersChanged = true; 
+      log(`💥 [초초히든] 전설의 보안 용병 <span style='color:#a3e635;'>[탱크]</span>가 조립되었습니다!`); 
+      celebrate("💥 초초히든 탱크 강림 💥"); 
+      playSound('hidden'); 
+      return;
+  }
+
+  if (invCount >= 3 && ceoCount >= 3 && buyCount >= 3 && dirCount >= 2) { 
+    let consumed = { '투자자': 3, '대표': 3, '외국바이어': 3, '이사': 2 }; 
+    for (let k in consumed) { let needed = consumed[k]; for (let i = workers.length - 1; i >= 0 && needed > 0; i--) { if (workers[i].typeName === k) { workers.splice(i, 1); needed--; } } } 
+    selectedWorkers = []; let spawnX = canvas.width / 2; let spawnY = canvas.height / 2; let dragonType = hiddenTypes.find(t=>t.name==='얼음신룡'); 
+    workers.push({ x: spawnX, y: spawnY, type: dragonType, typeName: dragonType.name, cooldown: 0, attackAnim: 0, gauge: 0, skillTimer: 0 }); 
+    workersChanged = true; log(`🐉 [초대박 히든] 전설의 얼음신룡이 깨어났습니다!`); celebrate("🐉 얼음신룡 강림 🐉"); playSound('hidden'); return; 
+  } 
+
+  if (selectedWorkers.length !== 1) { log("❌ 진급시킬 직원을 부서명단에서 마우스 클릭으로 1명만 선택하세요."); return; } 
+  const mainWorker = selectedWorkers[0]; const currentType = mainWorker.type; const currentIndex = workerTypes.findIndex(t => t.name === currentType.name); 
+  
+  if (currentType.name === '대표') { log("👑 '대표'는 조합 가능한 최고 직급입니다!"); return; } 
+  if (['투자자', '외국바이어', '청소부', '경비원', '보안팀장', '안내원', '세무사', '얼음신룡', '탱크'].includes(currentType.name)) { log("🔥 스페셜/전설 히든 캐릭터는 조합이 불가능합니다!"); return; } 
+  
+  const matchingWorkers = workers.filter(w => w.typeName === currentType.name); const requiredCount = currentType.req; 
+  if (matchingWorkers.length < requiredCount) { log(`⚠️ 조합 실패: [${currentType.name}] 직급이 최소 ${requiredCount}명 있어야 합니다.`); return; } 
+  const targetsToDelete = matchingWorkers.slice(0, requiredCount); targetsToDelete.forEach(target => { const idx = workers.indexOf(target); if (idx > -1) workers.splice(idx, 1); }); 
+  const nextType = workerTypes[currentIndex + 1]; let spawnX, spawnY; 
+  
+  if (['부장', '이사', '대표'].includes(nextType.name)) { spawnX = 800 + (Math.random() * 40 - 20); spawnY = 180 + (Math.random() * 40 - 20); } 
+  else { spawnX = canvas.width / 2 + (Math.random() * 160 - 80); spawnY = canvas.height / 2 + (Math.random() * 160 - 80); } 
+  
+  workers.push({ x: spawnX, y: spawnY, type: nextType, typeName: nextType.name, cooldown: 0, attackAnim: 0, gauge: 0, skillTimer: 0 }); selectedWorkers = []; workersChanged = true; 
+  log(`🔄 [조직 개편] ${currentType.name} ${requiredCount}명이 모여 <span style="color:${nextType.color}">[${nextType.name}]</span> 1명으로 특진했습니다!`); 
+  if (['부장', '이사', '대표'].includes(nextType.name)) { celebrate(`🎉 특진! 고위직 [${nextType.name}] 영입 완료 🎉`); playSound('legend'); } else { playSound('upgrade'); } 
+}
+
+function gatherWorkers() { if (!gameStarted || isRewardModalOpen || isHiddenModalOpen) return; if (selectedWorkers.length === 0) { log("❌ 집합시킬 기준 직원을 먼저 1명 선택하세요."); return; } const targetWorker = selectedWorkers[0]; const targetType = targetWorker.typeName; const targetX = targetWorker.x; const targetY = targetWorker.y; let count = 0; workers.forEach(w => { if (w.typeName === targetType && w !== targetWorker) { w.x = targetX + (Math.random() * 40 - 20); w.y = targetY + (Math.random() * 40 - 20); count++; } }); if (count > 0) { log(`📢 [헤쳐모여] ${targetType} ${count+1}명이 지정한 위치로 집합했습니다!`); playSound('summon'); } }
+
+function sellSelectedWorker() { 
+  if(isRewardModalOpen || isHiddenModalOpen) return; 
+  if(selectedWorkers.length === 0) { log("❌ 권고사직 처리할 직원을 마우스로 먼저 지정하세요."); return; } 
+  
+  const protectedTypes = ['부장', '이사', '대표', '투자자', '외국바이어', '청소부', '경비원', '보안팀장', '안내원', '세무사', '얼음신룡', '탱크'];
+  let totalIncome = 0; 
+  let soldCount = 0;
+  let protectedCount = 0;
+
+  selectedWorkers.forEach(w => { 
+      if (protectedTypes.includes(w.typeName)) {
+          protectedCount++;
+      } else {
+          totalIncome += (w.type.sell || 0); 
+          workers.splice(workers.indexOf(w), 1); 
+          soldCount++;
+      }
+  }); 
+
+  if (isNaN(totalIncome)) totalIncome = 0;
+  
+  if (soldCount > 0) {
+      log(`💰 [퇴사] 지정 인원 ${soldCount}명 권고사직 완료 (+${totalIncome}G)`); 
+      gold += totalIncome; 
+      playSound('summon'); 
+      workersChanged = true; 
+  }
+  if (protectedCount > 0) {
+      log(`⚠️ [보호 시스템] 고위직 및 전설 인재 ${protectedCount}명은 강제 퇴사(판매)가 불가합니다!`);
+  }
+  selectedWorkers = []; 
+}
+
+function setSpeed(v){ gameSpeed = v; document.getElementById('speedText').innerText = v + 'x'; }
+function upgradeDamage(){ if(!gameStarted || isRewardModalOpen || isHiddenModalOpen) return; if(gold < 55) { log(`❌ 회사 운영비가 부족합니다! (연봉인상 55G)`); return; } gold -= 55; upgrade += 5; log(`📈 [연봉 인상] 전 직원 기본 공격력 +5`); playSound('upgrade'); }
+
+function nextWaveSuccess() { 
+  if (embezzlementLogs.includes(wave)) {
+    log("<b style='color:#f87171; font-size:14px;'>🚨 [감사팀 급습] 횡령 조사관들이 계좌추적을 끝내고 3000G를 강제 압류합니다!</b>");
+    gold -= 3000;
+    if (gold < 0) {
+      log("💀 [경영 파탄] 압류금 환수가 불가능하여 회사가 최종 부도처리 되었습니다!");
+      endGame(false); return;
+    }
+    let index = embezzlementLogs.indexOf(wave);
+    if(index > -1) embezzlementLogs.splice(index, 1);
+  }
+
+  wave++; 
+  miniBossSpawnedThisWave = false; 
+
+  if(wave > 80){ endGame(true); return; } 
+  
+  const isNextRoundBoss = bossHP[wave] !== undefined; 
+  timer = isNextRoundBoss ? 210 : 60; bossSpawnedThisWave = false; bullets.length = 0; 
+  
+  traps.forEach(t => t.durationWave--);
+  for (let i = traps.length - 1; i >= 0; i--) {
+    if (traps[i].durationWave <= 0) {
+      traps.splice(i, 1); log("☕ [함정 철거] 마의 탕비실 임대 계약이 끝나 소멸되었습니다.");
+    }
+  }
+
+  log(`🌊 라운드 ${wave} 시작! 제한 시간: ${isNextRoundBoss ? "3분 30초 (임원 보스전)" : "1분"}`); 
+  playSound('boss'); startBGM(); 
+}
+
+function showBossReward() {
+  stopBGM();
+  isRewardModalOpen = true;
+  playSound('legend');
+  
+  pendingRewardGold = Math.floor(Math.random() * 1201) + 300; 
+  
+  document.getElementById('rewardResultBox').innerHTML = `성과급 <span style="color:#fde047;">${pendingRewardGold}G</span> 당첨!`;
+  document.getElementById('bossRewardModal').style.display = 'block';
+  
+  rewardCountdown = 10;
+  document.getElementById('rewardTimerText').innerText = `(${rewardCountdown}초 후 자동 수령됩니다)`;
+  
+  rewardIntervalId = setInterval(() => {
+    rewardCountdown--;
+    if (rewardCountdown > 0) {
+      document.getElementById('rewardTimerText').innerText = `(${rewardCountdown}초 후 자동 수령됩니다)`;
+    } else {
+      claimBossReward();
+    }
+  }, 1000);
+}
+
+function claimBossReward() {
+  if (rewardIntervalId) {
+    clearInterval(rewardIntervalId);
+    rewardIntervalId = null;
+  }
+  gold += pendingRewardGold;
+  log(`💰 [보스 격퇴 성과급] ${pendingRewardGold}G를 획득했습니다!`);
+  
+  document.getElementById('bossRewardModal').style.display = 'none';
+  isRewardModalOpen = false;
+  nextWaveSuccess();
+}
+
+function grantMiniBossReward() {
+    playSound('legend');
+    let r = Math.random();
+    let rewardText = "";
+    if (r < 0.25) {
+        gold += 350; rewardText = "350G 획득!";
+    } else if (r < 0.5) {
+        gold += 700; rewardText = "700G 획득!";
+    } else if (r < 0.75) {
+        gold += 1000; rewardText = "1000G 대박 획득!";
+    } else {
+        let type = workerTypes.find(t=>t.name==='이사');
+        let spawnX = canvas.width / 2 + (Math.random() * 80 - 40);
+        let spawnY = canvas.height / 2 + (Math.random() * 80 - 40);
+        workers.push({ x: spawnX, y: spawnY, type: type, typeName: type.name, cooldown: 0, attackAnim: 0, gauge: 0, skillTimer: 0 });
+        workersChanged = true;
+        rewardText = "고위직 [이사] 1명 강제 영입!";
+    }
+    log(`🎯 [미니 보스 처치] ${rewardText}`);
+    celebrate(`미니보스 격퇴! ${rewardText}`);
+}
+
+function calculateSynergy() { 
+  let bujangCount = 0; let isaCount = 0; let daepyoCount = 0; let investorCount = 0; let buyerCount = 0; 
+  workers.forEach(w => { if (w.typeName === '부장') bujangCount++; if (w.typeName === '이사') isaCount++; if (w.typeName === '대표') daepyoCount++; if (w.typeName === '투자자') investorCount++; if (w.typeName === '외국바이어') buyerCount++; }); 
+  synergyBonusDmg = (bujangCount * 100) + (isaCount * 400) + (daepyoCount * 500) + (investorCount * 850) + (buyerCount * 1250); 
+  synergyBonusSpd = 1 + (isaCount * 0.075) + (daepyoCount * 0.15) + (investorCount * 0.175) + (buyerCount * 0.225); 
+}
+
+window.addEventListener('keydown', (e) => { 
+  if(isRewardModalOpen || !gameStarted || isHiddenModalOpen) return; 
+  if(e.key.toLowerCase() === 's') { if(isFullShopOpen) closeFullShop(); else openFullShop(); }
+  if(e.key.toLowerCase() === 'q') summonWorker(); 
+  if(e.key.toLowerCase() === 'w') sellSelectedWorker(); 
+  if(e.key.toLowerCase() === 'e') combineWorker(); 
+  if(e.key.toLowerCase() === 'r') upgradeDamage(); 
+  if(e.key.toLowerCase() === 'd') gatherWorkers(); 
+});
+
+function makeHoldable(btnId, actionFunc) { const btn = document.getElementById(btnId); if(!btn) return; let timer, interval; const start = (e) => { if(e.cancelable) e.preventDefault(); actionFunc(); timer = setTimeout(() => { interval = setInterval(actionFunc, 120); }, 350); }; const stop = (e) => { if(e && e.cancelable) e.preventDefault(); clearTimeout(timer); clearInterval(interval); }; btn.addEventListener('mousedown', start); btn.addEventListener('touchstart', start, {passive: false}); btn.addEventListener('mouseup', stop); btn.addEventListener('mouseleave', stop); btn.addEventListener('touchend', stop); }
+function getCoordinates(e) { const rect = canvas.getBoundingClientRect(); let clientX = e.clientX; let clientY = e.clientY; if (e.touches && e.touches.length > 0) { clientX = e.touches[0].clientX; clientY = e.touches[0].clientY; } else if (e.changedTouches && e.changedTouches.length > 0) { clientX = e.changedTouches[0].clientX; clientY = e.changedTouches[0].clientY; } return { x: (clientX - rect.left) * (canvas.width / rect.width), y: (clientY - rect.top) * (canvas.height / rect.height) }; }
+
+function handleStart(e) { 
+  if (e.type === 'touchstart') e.preventDefault(); 
+  if(isRewardModalOpen || !gameStarted || isHiddenModalOpen) return; 
+  initAudio(); 
+  const pos = getCoordinates(e); 
+  
+  if (isPlacingTrapMode) {
+    traps.push({ x: pos.x, y: pos.y, durationWave: 3 });
+    log("☕ 지정된 연산 위치에 마의 탕비실 함정이 배포되었습니다.");
+    isPlacingTrapMode = false;
+    return;
+  }
+
+  startX = pos.x; startY = pos.y; lastMouseX = pos.x; lastMouseY = pos.y; 
+  let clickedOnSelected = false; for (let w of selectedWorkers) { if (Math.hypot(w.x - pos.x, w.y - pos.y) < 40) { clickedOnSelected = true; break; } } 
+  if (clickedOnSelected) { isDraggingWorkers = true; return; } 
+  let clickedWorker = null; for (let w of workers) { if (Math.hypot(w.x - pos.x, w.y - pos.y) < 40) { clickedWorker = w; break; } } 
+  if (clickedWorker) { selectedWorkers = [clickedWorker]; isDraggingWorkers = true; } else { isBoxSelecting = true; selectedWorkers = []; } 
+}
+function handleMove(e) { if (e.type === 'touchmove') e.preventDefault(); if(!gameStarted || isRewardModalOpen || isHiddenModalOpen) return; const pos = getCoordinates(e); if (isDraggingWorkers) { const dx = pos.x - lastMouseX; const dy = pos.y - lastMouseY; selectedWorkers.forEach(w => { let targetX = w.x + dx; let targetY = w.y + dy; if (targetX > 165 && targetX < 835) w.x = targetX; if (targetY > 165 && targetY < 655) w.y = targetY; }); lastMouseX = pos.x; lastMouseY = pos.y; } else if (isBoxSelecting) { lastMouseX = pos.x; lastMouseY = pos.y; } }
+function handleEnd(e) { if (e.type === 'touchend') e.preventDefault(); const pos = getCoordinates(e); if (isBoxSelecting) { isBoxSelecting = false; const xMin = Math.min(startX, pos.x); const xMax = Math.max(startX, pos.x); const yMin = Math.min(startY, pos.y); const yMax = Math.max(startY, pos.y); if (Math.abs(startX - pos.x) > 5 || Math.abs(startY - pos.y) > 5) { workers.forEach(w => { if (w.x >= xMin && w.x <= xMax && w.y >= yMin && w.y <= yMax) { selectedWorkers.push(w); } }); } } isDraggingWorkers = false; }
+canvas.addEventListener('mousedown', handleStart); canvas.addEventListener('touchstart', handleStart, {passive: false}); canvas.addEventListener('mousemove', handleMove); canvas.addEventListener('touchmove', handleMove, {passive: false}); canvas.addEventListener('mouseup', handleEnd); canvas.addEventListener('touchend', handleEnd, {passive: false});
+
+function spawnMonster(){
+  if(monsters.length >= 100){ endGame(false); return; }
+  
+  if (miniBossRounds.includes(wave)) {
+      if (!miniBossSpawnedThisWave) {
+          let mbHP = miniBossHP[wave];
+          let mbName = miniBossNames[wave];
+          monsters.push({ x: 100, y: 100, hp: mbHP, maxHp: mbHP, size: 40, boss: false, miniBoss: true, color: '#9333ea', path: 0, frozenTimer: 0, slowTimer: 0, igniteTimer: 0, igniteDmg: 0, wave: wave });
+          miniBossSpawnedThisWave = true;
+          log(`🚨 [경고] 공포의 미니 보스 [${mbName}] 등장! 처치 시 특별 보상을 얻습니다.`);
+          celebrate("🚨 미니 보스 등장! 🚨");
+          playSound('boss');
+      }
+  }
+
+  const isBossRound = bossHP[wave] !== undefined;
+  
+  let sx = 100, sy = 100, spath = 0; 
+  if (wave >= 60) {
+      let r = Math.random();
+      if (r < 0.25) { sx = 100; sy = 100; spath = 0; } 
+      else if (r < 0.5) { sx = 900; sy = 100; spath = 1; } 
+      else if (r < 0.75) { sx = 900; sy = 720; spath = 2; } 
+      else { sx = 100; sy = 720; spath = 3; } 
+  } else if (wave >= 30 && Math.random() < 0.5) { 
+      sx = 900; sy = 720; spath = 2; 
+  }
+
+  if(isBossRound) {
+    if(!bossSpawnedThisWave) {
+      monsters.push({ x: 100, y: 100, hp: bossHP[wave], maxHp: bossHP[wave], size: 55, boss: true, miniBoss: false, color: '#ef4444', path: 0, frozenTimer: 0, slowTimer: 0, igniteTimer: 0, igniteDmg: 0, wave: wave });
+      let bName = bossNames[wave] || '부서 파괴자 임원'; log(`👑 [경고] 제 ${wave}라운드 보스 [${bName}] 등장! 전력을 다해 막으세요!`); playSound('boss'); bossSpawnedThisWave = true;
+    } return;
+  }
+
+  const monsterHP = 800 + (wave * wave * 28); const hslColor = `hsl(${(wave * 35) % 360}, 90%, 60%)`;
+  let shape = Math.floor(Math.random() * 4); 
+  monsters.push({ x: sx, y: sy, hp: monsterHP, maxHp: monsterHP, size: 18, boss: false, miniBoss: false, color: hslColor, path: spath, frozenTimer: 0, slowTimer: 0, igniteTimer: 0, igniteDmg: 0, shapeType: shape });
+}
+
+function moveMonster(m){
+  if (m.igniteTimer > 0) {
+    m.igniteTimer -= 1 * gameSpeed;
+    m.hp -= (m.igniteDmg / 60) * gameSpeed; 
+  }
+
+  if (m.frozenTimer > 0) { m.frozenTimer -= 0.016 * gameSpeed; return; }
+  let currentSpeedMultiplier = 1.0;
+  if (m.slowTimer > 0) { m.slowTimer -= 1 * gameSpeed; currentSpeedMultiplier = 0.4; }
+  
+  const speed = (m.boss ? 0.9 : m.miniBoss ? 1.2 : 2.0) * gameSpeed * currentSpeedMultiplier;
+  if(m.path === 0){ m.x += speed; if(m.x >= 900) m.path = 1; }
+  else if(m.path === 1){ m.y += speed; if(m.y >= 720) m.path = 2; }
+  else if(m.path === 2){ m.x -= speed; if(m.x <= 100) m.path = 3; }
+  else if(m.path === 3){ m.y -= speed; if(m.y <= 100) m.path = 0; }
+}
+
+function activateSkill(w) {
+  const type = w.typeName; playSound('legend');
+  if (type === '청소부') { 
+      let targets = monsters.slice(0, 5); 
+      targets.forEach(m => m.hp -= 40000); 
+      log(`🧹 [필살기] 청소부의 빗자루 쓸기 작동!`); 
+  } 
+  else if (type === '경비원') { 
+      guardBuffTimer = 15; 
+      log(`🔦 [필살기] 경비원의 철통 방어 활성화! 전원 공격력 80% 폭증!`); 
+  } 
+  else if (type === '보안팀장') { 
+      sirenTimer = 2; 
+      let targets = monsters.filter(m => !m.boss).slice(0, 15); 
+      targets.forEach(m => m.hp = 0); 
+      log(`🚨 [필살기] 보안팀장의 직결 심판 발동! (일반/미니 몬스터 15마리 처형)`); 
+  } 
+  else if (type === '세무사') { 
+      gold += 10000; 
+      celebrate("💰 10,000G 절세 성공! 💰"); 
+      log(`💰 [필살기] 세무사의 기적의 세액 공제 완수!`); 
+  }
+}
+
+function getRandomPathCoord() {
+    let side = Math.floor(Math.random() * 4);
+    if (side === 0) return {x: 100 + Math.random()*800, y: 100};
+    if (side === 1) return {x: 900, y: 100 + Math.random()*620};
+    if (side === 2) return {x: 100 + Math.random()*800, y: 720};
+    if (side === 3) return {x: 100, y: 100 + Math.random()*620};
+    return {x: 500, y: 400};
+}
+
+function shoot(worker, target){
+  worker.attackAnim = 15; worker.attackAngle = Math.atan2(target.y - worker.y, target.x - worker.x);
+  
+  if (['청소부', '경비원', '보안팀장'].includes(worker.typeName)) { 
+      worker.gauge += 1; 
+      if (worker.gauge >= 800) { worker.gauge = 0; activateSkill(worker); } 
+  } else if (worker.typeName === '세무사') {
+      worker.gauge += 1; 
+      if (worker.gauge >= 1200) { worker.gauge = 0; activateSkill(worker); } 
+  }
+  
+  let finalDamage = worker.type.dmg + upgrade + synergyBonusDmg; 
+  if (guardBuffTimer > 0) finalDamage *= 1.8;
+  
+  let isCritHit = false;
+  if (equipmentStats.critChance > 0 && Math.random() < equipmentStats.critChance) {
+    finalDamage *= 2; isCritHit = true;
+  }
+
+  if (target.boss || target.miniBoss) { finalDamage = Math.floor(finalDamage * equipmentStats.bossDmgMultiplier); }
+  
+  if (worker.typeName === '대표' && Math.random() < 0.30) {
+      target.igniteTimer = 300; 
+      target.igniteDmg = finalDamage * 0.5; 
+  }
+
+  if (worker.typeName === '투자자' && Math.random() < 0.20) {
+      for(let i=0; i<3; i++) {
+          let p = getRandomPathCoord();
+          meteors.push({ x: p.x, targetY: p.y, y: p.y - 400, dmg: finalDamage * 2 }); 
+      }
+  }
+
+  if (worker.typeName === '외국바이어' && Math.random() < 0.0002) {
+      gold += 100;
+      let type = hiddenTypes[Math.floor(Math.random() * 6)]; 
+      workers.push({ x: worker.x + (Math.random()*40-20), y: worker.y + (Math.random()*40-20), type: type, typeName: type.name, cooldown: 0, attackAnim: 0, gauge: 0, skillTimer: 0 }); 
+      if (type.name === '안내원') triggerGuideSkill(worker.x, worker.y); 
+      log(`💰 [바이어 잭팟] 월급 100G 추가 입금 및 전설 히든 [${type.name}] 깜짝 영입!`); 
+      celebrate(`💰 바이어 잭팟! 전설 ${type.name} 강림 💰`); 
+      playSound('legend');
+  }
+  
+  let speed = ['투자자', '외국바이어', '청소부', '경비원', '보안팀장', '안내원', '세무사', '얼음신룡'].includes(worker.typeName) ? 16 : 10;
+  if (worker.typeName === '탱크') speed = 20; 
+  
+  let fx = isCritHit ? 'lightning' : 'normal'; 
+  if (!isCritHit) {
+    if (worker.typeName === '부장') fx = 'golf';
+    else if (worker.typeName === '이사') fx = 'fire';
+    else if (worker.typeName === '대표') fx = 'laser';
+    else if (worker.typeName === '투자자') fx = 'missile';
+    else if (worker.typeName === '외국바이어') fx = 'plasma';
+    else if (worker.typeName === '얼음신룡') fx = 'ice';
+    else if (worker.typeName === '탱크') fx = 'cannon'; 
+    else if (worker.typeName === '대리') fx = 'lightning';
+    else if (worker.typeName === '주임') fx = 'tornado';
+  }
+
+  if (worker.typeName === '얼음신룡') {
+     bullets.push({ x: worker.x, y: worker.y, target, dmg: finalDamage, speed: speed, workerName: worker.typeName, angle: worker.attackAngle - 0.25, color: worker.type.color, effect: fx });
+     bullets.push({ x: worker.x, y: worker.y, target, dmg: finalDamage, speed: speed, workerName: worker.typeName, angle: worker.attackAngle + 0.25, color: worker.type.color, effect: fx });
+  } else {
+     bullets.push({ x: worker.x, y: worker.y, target, dmg: finalDamage, speed: speed, workerName: worker.typeName, angle: worker.attackAngle, color: worker.type.color, effect: fx });
+  }
+  playSound('hit');
+}
+
+function drawPixelRect(ctx, x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(Math.floor(x), Math.floor(y), Math.floor(w), Math.floor(h)); }
+
+function drawPixelMiniBoss(ctx, m) {
+    const s = m.size; const ps = s / 10; const anim = Math.sin(Date.now() / 150) * ps;
+    ctx.save(); ctx.translate(m.x, m.y); ctx.scale(1.5, 1.5); if (m.path === 2 || m.path === 3) ctx.scale(-1, 1);
+    
+    drawPixelRect(ctx, -s/2-ps, -s/2+anim-ps, s+ps*2, s*1.2+ps*2, '#000'); 
+    drawPixelRect(ctx, -s/2, -s/2+anim, s, s*1.2, '#581c87'); 
+    drawPixelRect(ctx, -s/4, -s/4+anim, s/2, ps*3, '#000'); 
+    drawPixelRect(ctx, -ps*2, -ps+anim, ps, ps, '#ef4444'); 
+    drawPixelRect(ctx, ps, -ps+anim, ps, ps, '#ef4444'); 
+    ctx.restore();
+}
+
+function drawPixelNormalMonster(ctx, m) {
+    const s = m.size; const ps = s / 10; const c = m.color; const anim = Math.sin(Date.now() / 150) * ps;
+    ctx.save(); ctx.translate(m.x, m.y); ctx.scale(1.5, 1.5); if (m.path === 2 || m.path === 3) ctx.scale(-1, 1);
+    let t = m.shapeType || 0;
+    if (t === 0) { 
+        drawPixelRect(ctx, -s/2 - ps, -s/2 + s*0.2 - anim - ps, s + ps*2, s*0.8 + anim + ps*2, '#000'); 
+        drawPixelRect(ctx, -s/2, -s/2 + s*0.2 - anim, s, s*0.8 + anim, c); 
+        drawPixelRect(ctx, s/4, -s/4 - anim, ps*2, ps*2, '#fff'); 
+        drawPixelRect(ctx, s/4+ps, -s/4+ps - anim, ps, ps, '#000'); 
+    } else if (t === 1) { 
+        drawPixelRect(ctx, -s/4 - ps, -s/4 + anim*2 - ps, s/2 + ps*2, s/2 + ps*2, '#000'); 
+        drawPixelRect(ctx, -s/2 - ps*2 - ps, -ps + anim*4 - ps, s/2 + ps*2, ps*2 + ps*2, '#000'); 
+        drawPixelRect(ctx, -s/4, -s/4 + anim*2, s/2, s/2, c); 
+        drawPixelRect(ctx, s/4, -s/4 + anim*2, ps*2, ps*2, '#f00'); 
+        drawPixelRect(ctx, -s/2 - ps*2, -ps + anim*4, s/2, ps*2, c); 
+    } else if (t === 2) { 
+        drawPixelRect(ctx, -s/2 - ps, -s/2 + anim - ps, s + ps*2, s*0.7 + ps*2, '#000');
+        drawPixelRect(ctx, -s/2, -s/2 + anim, s, s*0.7, c);
+        drawPixelRect(ctx, s/4, -s/4 + anim, ps*2, ps*3, '#000'); 
+    } else { 
+        drawPixelRect(ctx, -s/2 - ps, -s/2 + anim - ps, s + ps*2, s + ps*2, '#000');
+        drawPixelRect(ctx, -s/2, -s/2 + anim, s, s, c);
+        drawPixelRect(ctx, -s/4, -s/4 + anim, s/2, s/2, '#fff'); 
+    }
+    ctx.restore();
+}
+
+function drawPixelDragon(ctx, s, ps, anim, color) { 
+  drawPixelRect(ctx, -s/2-ps*2, -s/2+anim-ps, s+ps*4, s*0.8+ps*2, '#000'); 
+  drawPixelRect(ctx, -s/2-ps, -s/2+anim, s+ps*2, s*0.8, '#d4af37'); 
+  drawPixelRect(ctx, -s/2-ps*4, -s/2-ps*2+anim*1.5-ps, ps*6, ps*8+ps*2, '#000'); 
+  drawPixelRect(ctx, -s/2-ps*3, -s/2-ps*2+anim*1.5, ps*4, ps*8, '#166534'); 
+  drawPixelRect(ctx, s/2-ps*2-ps, -s/2-ps*2+anim*1.5-ps, ps*6, ps*8+ps*2, '#000'); 
+  drawPixelRect(ctx, s/2-ps*2, -s/2-ps*2+anim*1.5, ps*4, ps*8, '#166534'); 
+  drawPixelRect(ctx, s/4-ps, -s/4+anim-ps, ps*3, ps*3, '#000'); 
+  drawPixelRect(ctx, s/4, -s/4+anim, ps, ps, '#dc2626'); 
+}
+
+function drawPixelWorm(ctx, s, ps, anim) { 
+  drawPixelRect(ctx, -s/2-ps*2, -s/2+anim-ps, s+ps*4, ps*5+ps*2, '#000'); 
+  drawPixelRect(ctx, -s/2-ps, -s/2+anim, s+ps*2, ps*5, '#854d0e'); 
+  drawPixelRect(ctx, -s/2-ps*4, s/4+anim*1.5-ps, s+ps*4, ps*4+ps*2, '#000'); 
+  drawPixelRect(ctx, -s/2-ps*3, s/4+anim*1.5, s+ps*2, ps*4, '#a16207'); 
+  drawPixelRect(ctx, s/4-ps*1.5, -s/4+anim-ps, ps*3, ps*3, '#000');
+  drawPixelRect(ctx, s/4-ps, -s/4+anim, ps, ps, '#fde047');
+}
+
+function drawPixelSoccerBall(ctx, s, ps, anim) { 
+  drawPixelRect(ctx, -s/2-ps, -s/2+anim-ps, s+ps*2, s+ps*2, '#000'); 
+  drawPixelRect(ctx, -s/2, -s/2+anim, s, s, '#ffffff'); 
+  drawPixelRect(ctx, -ps*2, -ps*2+anim, ps*4, ps*4, '#000'); 
+  drawPixelRect(ctx, -s/2, -s/2+ps*2+anim, ps*3, ps*3, '#000'); 
+  drawPixelRect(ctx, s/2-ps*3, -s/2+ps*2+anim, ps*3, ps*3, '#000'); 
+  drawPixelRect(ctx, -s/2, s/2-ps*5+anim, ps*3, ps*3, '#000'); 
+  drawPixelRect(ctx, s/2-ps*3, s/2-ps*5+anim, ps*3, ps*3, '#000'); 
+}
+
+function drawPixelBossMonster(ctx, m, wLevel) {
+    const s = m.size; const ps = s / 15; const anim = Math.sin(Date.now() / 100) * ps;
+    ctx.save(); ctx.translate(m.x, m.y); ctx.scale(1.8, 1.8); if (m.path === 2 || m.path === 3) ctx.scale(-1, 1);
+    
+    if (wLevel === 10) { drawPixelDragon(ctx, s, ps, anim, m.color); } 
+    else if (wLevel === 20) { drawPixelWorm(ctx, s, ps, anim); } 
+    else if (wLevel === 30) { drawPixelSoccerBall(ctx, s, ps, anim); } 
+    else if (wLevel === 40) { 
+        drawPixelRect(ctx, -s/2-ps, -s/2 + anim - ps, s+ps*2, s+ps*2, '#000'); 
+        drawPixelRect(ctx, -s/2, -s/2 + anim, s, s, '#1f2937'); 
+        drawPixelRect(ctx, -s/4, -s/2+ps*3 + anim, s/2, ps*3, '#ec4899'); 
+        drawPixelRect(ctx, s/4-ps, -s/4+ps*2+anim, ps*3, ps, '#dc2626'); 
+    } 
+    else if (wLevel === 50) { 
+        drawPixelRect(ctx, -s*0.8-ps, -s/2 + anim -ps, s*1.6+ps*2, s+ps*2, '#000');
+        drawPixelRect(ctx, -s*0.8, -s/2 + anim, s*1.6, s, '#ca8a04'); 
+        drawPixelRect(ctx, -s*0.8, -s/2+ps*2+anim, ps*4, ps*4, '#1f2937'); 
+        drawPixelRect(ctx, -s*0.8+ps, -s/2+ps*3+anim, ps*2, ps*2, '#a1a1aa'); 
+    } 
+    else if (wLevel === 60) { 
+        drawPixelRect(ctx, -s/2, -s/2+anim, s, s, '#16a34a');
+        drawPixelRect(ctx, -s/4, -s/4+anim, s/2, s/2, '#ffffff');
+        drawPixelRect(ctx, -s/6, -s/2-ps*3+anim, s/3, ps*3, '#fde047'); 
+    } 
+    else if (wLevel === 70) { 
+        drawPixelRect(ctx, -s/2, -s/2+anim, s, s, '#475569'); 
+        drawPixelRect(ctx, -s/2-ps*2, -s/2+ps*2+anim, ps*4, ps*4, '#000'); 
+        drawPixelRect(ctx, -s/2-ps, -s/2+ps*3+anim, ps*2, ps*2, '#dc2626'); 
+    } 
+    else { 
+        const bodyColor = '#020617'; const bellyColor = '#334155';
+        drawPixelRect(ctx, -s/2 + ps, -s/2 + ps*3, s*0.8, s*0.7, bodyColor); 
+        drawPixelRect(ctx, -s/2-ps*5, -s/2-ps*3+anim*1.2-ps, ps*8, ps*10+ps*2, '#000'); 
+        drawPixelRect(ctx, s/2-ps*3, -s/2-ps*3+anim*1.2-ps, ps*8, ps*10+ps*2, '#000'); 
+        drawPixelRect(ctx, s/2 - ps*6, -s/2, ps*7, ps*8, bodyColor); 
+        drawPixelRect(ctx, s/2 - ps*3, -s/2 + ps*2, ps*2, ps*2, '#fff'); 
+        ctx.fillStyle = '#b91c1c'; for(let i=0; i<4; i++) { ctx.fillRect(-s/2 + ps*2 + i*ps*3, -s/2 + ps*1 - anim, ps*2, ps*2); } 
+    }
+    ctx.restore();
+}
+
+function drawMonsterGraphic(ctx, m, wLevel) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 4;
+  if (m.frozenTimer > 0) {
+     ctx.fillStyle = 'rgba(147, 197, 253, 0.6)'; ctx.fillRect(m.x - m.size*0.6, m.y - m.size*0.6, m.size*1.2, m.size*1.2);
+  }
+  if (m.slowTimer > 0) { 
+     ctx.fillStyle = 'rgba(120, 53, 4, 0.4)'; ctx.fillRect(m.x - m.size*0.5, m.y - m.size*0.5, m.size, m.size);
+  }
+  if (m.igniteTimer > 0) {
+     ctx.fillStyle = 'rgba(239, 68, 68, 0.5)';
+     ctx.fillRect(m.x - m.size*0.5, m.y - m.size*0.5, m.size, m.size);
+     if (Math.random() < 0.3) {
+         ctx.fillStyle = '#fde047'; ctx.fillRect(m.x - 5 + Math.random()*10, m.y - m.size - Math.random()*10, 4, 4);
+     }
+  }
+
+  if (m.boss) { drawPixelBossMonster(ctx, m, m.wave); } 
+  else if (m.miniBoss) { drawPixelMiniBoss(ctx, m); }
+  else { drawPixelNormalMonster(ctx, m); }
+  ctx.restore();
+}
+
+function drawStaticBackground() {
+  bgCtx.fillStyle = '#0b1120'; bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height); 
+  bgCtx.fillStyle = '#111827'; const tileSize = 40; 
+  for (let x = 0; x < bgCanvas.width; x += tileSize) { for (let y = 0; y < bgCanvas.height; y += tileSize) { if ((x+y)/tileSize % 2 === 0) bgCtx.fillRect(x, y, 2, tileSize); if ((x+y)/tileSize % 2 === 0) bgCtx.fillRect(x, y, tileSize, 2); } } 
+  
+  bgCtx.fillStyle = '#0f172a'; bgCtx.fillRect(130, 130, 740, 560); 
+
+  bgCtx.save();
+  bgCtx.shadowBlur = 20; bgCtx.shadowColor = '#0ea5e9';
+  bgCtx.strokeStyle = '#38bdf8'; bgCtx.lineWidth = 6;
+  bgCtx.strokeRect(100, 100, 800, 620);
+  bgCtx.shadowBlur = 10; bgCtx.shadowColor = '#ec4899';
+  bgCtx.strokeStyle = '#f472b6'; bgCtx.lineWidth = 2;
+  bgCtx.strokeRect(100, 100, 800, 620);
+  bgCtx.restore();
+
+  const lx = 800, ly = 160; drawPixelRect(bgCtx, lx-70, ly-30, 140, 60, '#020617'); bgCtx.strokeStyle = '#fde047'; bgCtx.lineWidth = 2; bgCtx.strokeRect(lx-70, ly-30, 140, 60); 
+  bgCtx.fillStyle = '#fde047'; bgCtx.font = 'bold 12px "Malgun Gothic"'; bgCtx.textAlign = 'center'; bgCtx.fillText('VIP 임원실', lx, ly-15); 
+
+  function drawPixelDesk(ctx, x, y) { 
+    const color = '#3f3f46'; drawPixelRect(ctx, x, y, 40, 20, color); 
+    drawPixelRect(ctx, x, y+20, 5, 10, color); drawPixelRect(ctx, x+35, y+20, 5, 10, color); 
+  }
+  function drawPixelChair(ctx, x, y) { 
+    const color = '#334155'; drawPixelRect(ctx, x+5, y+5, 10, 10, color); 
+    drawPixelRect(ctx, x, y+15, 20, 5, color); 
+    drawPixelRect(ctx, x+5, y+20, 2, 5, color); drawPixelRect(ctx, x+13, y+20, 2, 5, color); 
+  }
+  function drawPixelComputer(ctx, x, y) { 
+    const color = '#18181b'; drawPixelRect(ctx, x, y, 10, 15, color); 
+    drawPixelRect(ctx, x, y+13, 10, 2, '#fff'); drawPixelRect(ctx, x+3, y+15, 4, 3, color); 
+    drawPixelRect(ctx, x-3, y+18, 16, 2, color); 
+  }
+
+  drawPixelDesk(bgCtx, 200, 30); drawPixelDesk(bgCtx, 400, 30); drawPixelDesk(bgCtx, 600, 30); 
+  drawPixelChair(bgCtx, 210, 55); drawPixelChair(bgCtx, 410, 55); drawPixelChair(bgCtx, 610, 55); 
+  drawPixelComputer(bgCtx, 215, 33); drawPixelComputer(bgCtx, 415, 33); drawPixelComputer(bgCtx, 615, 33); 
+  
+  drawPixelDesk(bgCtx, 150, 760); drawPixelDesk(bgCtx, 350, 760); drawPixelDesk(bgCtx, 550, 760); 
+  drawPixelChair(bgCtx, 160, 730); drawPixelChair(bgCtx, 360, 730); drawPixelChair(bgCtx, 560, 730); 
+  drawPixelComputer(bgCtx, 165, 763); drawPixelComputer(bgCtx, 365, 763); drawPixelComputer(bgCtx, 565, 763); 
+  
+  drawPixelDesk(bgCtx, 30, 200); drawPixelDesk(bgCtx, 30, 400); drawPixelDesk(bgCtx, 30, 600); 
+  drawPixelChair(bgCtx, 75, 200); drawPixelChair(bgCtx, 75, 400); drawPixelChair(bgCtx, 75, 600); 
+  drawPixelComputer(bgCtx, 33, 205); drawPixelComputer(bgCtx, 33, 405); drawPixelComputer(bgCtx, 33, 605); 
+  
+  drawPixelDesk(bgCtx, 930, 150); drawPixelDesk(bgCtx, 930, 350); drawPixelDesk(bgCtx, 930, 550); 
+  drawPixelChair(bgCtx, 905, 150); drawPixelChair(bgCtx, 905, 350); drawPixelChair(bgCtx, 905, 550); 
+  drawPixelComputer(bgCtx, 933, 155); drawPixelComputer(bgCtx, 933, 355); drawPixelComputer(bgCtx, 933, 555); 
+}
+
+function drawOfficeMap() { 
+  ctx.drawImage(bgCanvas, 0, 0); 
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.03)'; ctx.fillRect(420, 330, 160, 160); 
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)'; ctx.lineWidth = 2; ctx.setLineDash([8, 4]); ctx.strokeRect(420, 330, 160, 160); ctx.setLineDash([]); 
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.2)'; ctx.font = 'bold 36px "Malgun Gothic"'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('출 근', 500, 410); 
+  
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  
+  ctx.shadowBlur = 10; ctx.shadowColor = '#38bdf8'; ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 24px Arial'; ctx.fillText('GO!', 100, 60);
+  ctx.font = 'bold 12px "Malgun Gothic"'; ctx.fillText('(1R 시작)', 100, 85);
+
+  ctx.shadowColor = wave >= 30 ? '#f472b6' : '#64748b'; ctx.fillStyle = wave >= 30 ? '#ffffff' : '#94a3b8';
+  ctx.font = 'bold 24px Arial'; ctx.fillText('GO!', 900, 740);
+  ctx.font = 'bold 12px "Malgun Gothic"'; ctx.fillText('(30R 추가)', 900, 765);
+
+  ctx.shadowColor = wave >= 60 ? '#4ade80' : '#64748b'; ctx.fillStyle = wave >= 60 ? '#ffffff' : '#94a3b8';
+  ctx.font = 'bold 24px Arial'; ctx.fillText('GO!', 900, 60);
+  ctx.font = 'bold 12px "Malgun Gothic"'; ctx.fillText('(60R 추가)', 900, 85);
+
+  ctx.shadowColor = wave >= 60 ? '#facc15' : '#64748b'; ctx.fillStyle = wave >= 60 ? '#ffffff' : '#94a3b8';
+  ctx.font = 'bold 24px Arial'; ctx.fillText('GO!', 100, 740);
+  ctx.font = 'bold 12px "Malgun Gothic"'; ctx.fillText('(60R 추가)', 100, 765);
+  ctx.restore();
+
+  let countGuard = workers.filter(w=>w.typeName==='경비원').length;
+  let countTax = workers.filter(w=>w.typeName==='세무사').length;
+  let countSec = workers.filter(w=>w.typeName==='보안팀장').length;
+  let countClean = workers.filter(w=>w.typeName==='청소부').length;
+  let countGuide = workers.filter(w=>w.typeName==='안내원').length;
+  let isTankReady = (countGuard >= 1 && countTax >= 1 && countSec >= 1 && countClean >= 1 && countGuide >= 1);
+
+  let ceoCount = workers.filter(w=>w.typeName==='대표').length; let invCount = workers.filter(w=>w.typeName==='투자자').length; let buyCount = workers.filter(w=>w.typeName==='외국바이어').length; let dirCount = workers.filter(w=>w.typeName==='이사').length; 
+  let isDragonReady = (invCount >= 3 && ceoCount >= 3 && buyCount >= 3 && dirCount >= 2); 
+  
+  ctx.font = 'bold 14px "Malgun Gothic"'; ctx.textAlign = 'center'; 
+  
+  if (isDragonReady) {
+      ctx.fillStyle = '#60a5fa'; // 파란색 점등
+      ctx.fillText('🐉 초히든(신룡): 투자자(3)+대표(3)+바이어(3)+이사(2) [조합 가능! E키]', canvas.width / 2, canvas.height / 2 + 120); 
+  } else {
+      ctx.fillStyle = '#fde047'; 
+      ctx.fillText('🐉 초히든(신룡): 투자자(3)+대표(3)+바이어(3)+이사(2)', canvas.width / 2, canvas.height / 2 + 120); 
+  }
+
+  if (isTankReady) {
+      ctx.fillStyle = '#60a5fa'; // 파란색 점등
+      ctx.fillText('💥 초초히든(탱크): 경비원(1)+세무사(1)+보안팀장(1)+청소부(1)+안내원(1) [조합 가능! E키]', canvas.width / 2, canvas.height / 2 + 140); 
+  } else {
+      ctx.fillStyle = '#fde047'; 
+      ctx.fillText('💥 초초히든(탱크): 경비원(1)+세무사(1)+보안팀장(1)+청소부(1)+안내원(1)', canvas.width / 2, canvas.height / 2 + 140); 
+  }
+
+  if (sirenTimer > 0) { ctx.fillStyle = `rgba(239, 68, 68, ${Math.abs(Math.sin(Date.now() / 100)) * 0.2})`; ctx.fillRect(100, 100, 800, 620); } 
+
+  boxes.forEach(b => {
+    drawPixelRect(ctx, b.x - 20, b.y - 20, 40, 40, '#854d0e');
+    drawPixelRect(ctx, b.x - 17, b.y - 17, 34, 34, '#a16207');
+    drawPixelRect(ctx, b.x - 20, b.y - 4, 40, 8, '#fef08a'); 
+    drawPixelRect(ctx, b.x - 4, b.y - 20, 8, 40, '#fef08a');
+    if (Math.random() < 0.3) { b.particles.push({ px: b.x + (Math.random()*60 - 30), py: b.y + (Math.random()*60 - 30), life: 20 }); }
+    ctx.fillStyle = '#fffb00'; b.particles.forEach((p, index) => { ctx.fillRect(p.px, p.py, 3, 3); p.life--; if(p.life <= 0) b.particles.splice(index, 1); });
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(b.x - 20, b.y - 30, 40 * (b.timer/10), 4);
+  });
+  traps.forEach(t => {
+    drawPixelRect(ctx, t.x - 25, t.y - 25, 50, 50, '#1e293b'); drawPixelRect(ctx, t.x - 20, t.y - 20, 40, 45, '#64748b');
+    drawPixelRect(ctx, t.x - 10, t.y - 10, 20, 15, '#020617'); drawPixelRect(ctx, t.x - 4, t.y + 5, 8, 10, '#ec4899'); 
+    if(Math.random() < 0.15) { ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(t.x - 2 + Math.random()*4, t.y - 15 - Math.random()*10, 3, 3); }
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1; ctx.strokeRect(t.x - 60, t.y - 60, 120, 120); 
+  });
+}
+
+function drawWorker(w){ 
+  const isSelected = selectedWorkers.includes(w); let bounce = Math.sin(Date.now() / 200 + w.x) * 2; 
+  let lungeX = 0, lungeY = 0; let rot = 0; let armSwingY = 0; 
+  if (w.attackAnim && w.attackAnim > 0) { 
+      let lungeDist = Math.sin((w.attackAnim / 15) * Math.PI) * 4; 
+      lungeX = Math.cos(w.attackAngle) * lungeDist; lungeY = Math.sin(w.attackAngle) * lungeDist; rot = (w.attackAnim / 15) * 0.05; armSwingY = -4; 
+  } 
+
+  ctx.save(); 
+  try { 
+    ctx.translate(w.x + lungeX, w.y + bounce + lungeY); ctx.rotate(rot); 
+    let calculatedRange = w.type.range + equipmentStats.rangeBonus;
+
+    if(isSelected) { ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2; ctx.setLineDash([4, 2]); ctx.beginPath(); ctx.arc(0, -bounce, calculatedRange, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); } 
+    else { ctx.strokeStyle = ['투자자', '외국바이어', '청소부', '경비원', '보안팀장', '안내원', '세무사', '얼음신룡', '탱크'].includes(w.typeName) ? 'rgba(255, 69, 0, 0.15)' : 'rgba(37, 99, 235, 0.05)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, -bounce, calculatedRange, 0, Math.PI * 2); ctx.stroke(); } 
+    
+    if(['부장', '이사', '대표', '투자자', '외국바이어', '청소부', '경비원', '보안팀장', '안내원', '세무사', '얼음신룡', '탱크'].includes(w.typeName)) {
+        ctx.save();
+        ctx.shadowBlur = 15 + Math.sin(Date.now()/150)*5;
+        ctx.shadowColor = w.type.color;
+        ctx.fillStyle = w.type.color;
+        ctx.globalAlpha = 0.2;
+        ctx.beginPath();
+        ctx.arc(0, -15 - bounce, 20, 0, Math.PI*2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    if(['대표', '투자자', '이사', '외국바이어', '청소부', '경비원', '보안팀장', '안내원', '세무사', '얼음신룡', '탱크'].includes(w.typeName)){ ctx.fillStyle = w.type.color; ctx.globalAlpha = 0.1; ctx.fillRect(-30, -35, 60, 70); ctx.globalAlpha = 1.0; } 
+    
+    ctx.scale(1.5, 1.5); ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(-8, 12 - bounce, 16, 4); 
+    
+    let hasCape = ['부장', '이사', '대표', '투자자', '외국바이어'].includes(w.typeName);
+    if(hasCape) {
+        let capeColor = '#000';
+        if(w.typeName === '부장') capeColor = '#475569';
+        else if(w.typeName === '이사') capeColor = '#7f1d1d';
+        else if(w.typeName === '대표') capeColor = '#b91c1c';
+        else if(w.typeName === '투자자') capeColor = '#064e3b';
+        else if(w.typeName === '외국바이어') capeColor = '#3b0764';
+        
+        ctx.fillStyle = capeColor;
+        let capeSway = Math.sin(Date.now() / 150 + w.x) * 2;
+        ctx.fillRect(-10 + capeSway, -10, 20, 22); 
+    }
+
+    if (w.typeName === '얼음신룡') { 
+      drawPixelRect(ctx, -13, -11, 26, 14, '#000'); drawPixelRect(ctx, -12, -10, 24, 12, '#3b82f6'); 
+      drawPixelRect(ctx, 5, -17, 12, 12, '#000'); drawPixelRect(ctx, 6, -16, 10, 10, '#3b82f6'); 
+      ctx.fillStyle = '#fff'; ctx.fillRect(10, -14, 3, 3); 
+      drawPixelRect(ctx, -9, -19, 16, 12, '#000'); drawPixelRect(ctx, -8, -18, 14, 10, '#93c5fd'); 
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(-15, 15, 30, 4); ctx.fillRect(-15, 15, 30 * (w.skillTimer / 40), 4); 
+    } else if (w.typeName === '탱크') { 
+      drawPixelRect(ctx, -16, -8, 32, 14, '#27272a'); 
+      drawPixelRect(ctx, -12, -18, 24, 12, '#4b5320'); 
+      drawPixelRect(ctx, -8, -25, 16, 8, '#2f3513'); 
+      ctx.save(); ctx.translate(0, -20); ctx.rotate(w.attackAngle); drawPixelRect(ctx, 0, -3, 20, 6, '#111'); ctx.restore(); 
+    } else { 
+      let skin = '#ffdbac'; let top = '#fff';
+      if (w.typeName === '인턴') { top = '#cbd5e1'; } 
+      else if (w.typeName === '사원') { top = '#38bdf8'; } 
+      else if (w.typeName === '주임') { top = '#f97316'; } 
+      else if (w.typeName === '대리') { top = '#f8fafc'; } 
+      else if (w.typeName === '과장') { top = '#f472b6'; } 
+      else if (w.typeName === '부장') { top = '#fbbf24'; } 
+      else if (w.typeName === '이사') { top = '#f87171'; } 
+      else if (w.typeName === '대표') { top = '#fde047'; skin = '#fff'; } 
+
+      drawPixelRect(ctx, -9, -5, 5, 10, '#000'); drawPixelRect(ctx, -8, -4, 3, 8, '#ffdbac');
+      drawPixelRect(ctx, -6, 9, 12, 9, '#000'); drawPixelRect(ctx, -5, 10, 10, 7, '#1e293b'); 
+      drawPixelRect(ctx, -6, -5, 12, 16, '#000'); drawPixelRect(ctx, -5, -4, 10, 14, w.type.color); 
+      
+      drawPixelRect(ctx, -8, -19, 16, 16, '#000'); ctx.fillStyle = '#2d1e18'; ctx.fillRect(-7, -18, 14, 8);
+      ctx.fillStyle = skin; ctx.fillRect(-6, -14, 12, 10); ctx.fillStyle = '#000'; ctx.fillRect(-4, -11, 2, 2); ctx.fillRect(2, -11, 2, 2); 
+      
+      let hasCrown = ['이사', '대표', '투자자', '외국바이어'].includes(w.typeName);
+      if(hasCrown) {
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(-6, -19, 12, 4);
+          ctx.fillRect(-6, -21, 2, 2); ctx.fillRect(-1, -21, 2, 2); ctx.fillRect(4, -21, 2, 2);
+      }
+
+      ctx.save(); ctx.translate(6, 1 + armSwingY); let weaponSwing = -Math.PI / 6; if (w.attackAnim > 0) weaponSwing = Math.sin((w.attackAnim / 15) * Math.PI) * (Math.PI / 3) - Math.PI / 6; ctx.rotate(weaponSwing); 
+      drawPixelRect(ctx, -1, -9, 5, 10, '#000'); drawPixelRect(ctx, 0, -8, 3, 8, top); drawPixelRect(ctx, 0, 0, 3, 3, skin); 
+      
+      switch(w.typeName) { 
+        case '인턴': drawPixelRect(ctx, 3, -10, 8, 12, '#ffffff'); drawPixelRect(ctx, 4, -8, 6, 1, '#cbd5e1'); break; 
+        case '사원': drawPixelRect(ctx, 4, -12, 12, 4, '#1e293b'); drawPixelRect(ctx, 4, -12, 12, 2, '#38bdf8'); break; 
+        case '주임': drawPixelRect(ctx, 2, -15, 10, 14, '#0284c7'); drawPixelRect(ctx, 4, -13, 8, 10, '#ffffff'); break; 
+        case '대리': drawPixelRect(ctx, 3, -10, 12, 10, '#334155'); drawPixelRect(ctx, 6, -12, 6, 2, '#475569'); break; 
+        case '과장': drawPixelRect(ctx, 2, -20, 3, 25, '#111'); drawPixelRect(ctx, 1, -22, 5, 5, '#ef4444'); break; 
+        case '부장': drawPixelRect(ctx, 0, -25, 2, 30, '#d1d5db'); drawPixelRect(ctx, -2, -25, 6, 5, '#94a3b8'); break; 
+        case '이사': drawPixelRect(ctx, 1, -30, 4, 35, '#fde047'); drawPixelRect(ctx, 0, -32, 6, 6, '#ef4444'); break; 
+        case '대표': drawPixelRect(ctx, 1, -30, 4, 35, '#fcd34d'); drawPixelRect(ctx, -2, -35, 10, 10, '#38bdf8'); break; 
+        case '투자자': drawPixelRect(ctx, -2, -30, 4, 30, '#10b981'); drawPixelRect(ctx, -6, -35, 12, 10, '#34d399'); drawPixelRect(ctx, -8, -35, 6, 12, '#000'); break; 
+        case '외국바이어': drawPixelRect(ctx, -2, -15, 16, 12, '#4ade80'); drawPixelRect(ctx, 4, -10, 4, 6, '#166534'); break; 
+        case '청소부': drawPixelRect(ctx, -2, -17, 4, 25, '#b45309'); drawPixelRect(ctx, -5, -25, 10, 12, '#fcd34d'); break; 
+        case '경비원': drawPixelRect(ctx, -2, -10, 6, 12, '#444'); drawPixelRect(ctx, -3, -4, 8, 6, '#fde047'); break; 
+        case '보안팀장': drawPixelRect(ctx, 2, -15, 6, 18, '#ef4444'); drawPixelRect(ctx, 3, -15, 4, 18, '#fca5a5'); break; 
+        case '안내원': drawPixelRect(ctx, -2, -12, 10, 14, '#fbcfe8'); drawPixelRect(ctx, -1, -11, 8, 12, '#ec4899'); break; 
+        case '세무사': drawPixelRect(ctx, -4, -15, 14, 18, '#0f766e'); drawPixelRect(ctx, -2, -13, 10, 6, '#ccfbf1'); drawPixelRect(ctx, -2, -5, 10, 6, '#111'); break; 
+      } 
+      ctx.restore(); 
+
+      if (['청소부', '경비원', '보안팀장'].includes(w.typeName)) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(-12, 22, 24, 4); ctx.fillStyle = '#4ade80'; ctx.fillRect(-12, 22, 24 * (w.gauge / 800), 4); } 
+      else if (w.typeName === '세무사') { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(-12, 22, 24, 4); ctx.fillStyle = '#4ade80'; ctx.fillRect(-12, 22, 24 * (w.gauge / 1200), 4); }
+    }
+    ctx.scale(1/1.5, 1/1.5);
+    ctx.font = 'bold 13px "Malgun Gothic"'; ctx.textAlign = 'center'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeText(`[${w.typeName}]`, 0, -45 - bounce/2); ctx.fillStyle = w.type.color; ctx.fillText(`[${w.typeName}]`, 0, -45 - bounce/2); 
+    if (isSelected) { ctx.strokeStyle = '#000'; ctx.strokeText(`⚔️ ${w.type.dmg + upgrade + synergyBonusDmg}`, 0, -60 - bounce/2); ctx.fillStyle = '#fde047'; ctx.fillText(`⚔️ ${w.type.dmg + upgrade + synergyBonusDmg}`, 0, -60 - bounce/2); } 
+  } finally { ctx.restore(); } 
+}
+
+function drawBulletGraphic(b) { 
+  ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.angle); 
+  let bulletScale = ['대표', '투자자', '외국바이어', '얼음신룡', '탱크'].includes(b.workerName) ? 2.5 : 1.8; 
+  ctx.scale(bulletScale, bulletScale); 
+  if (['대표', '투자자', '외국바이어', '얼음신룡', '청소부', '경비원', '보안팀장', '안내원', '세무사', '탱크'].includes(b.workerName)) { ctx.shadowBlur = 10; ctx.shadowColor = b.color; } 
+  
+  let t = Date.now() / 50;
+  
+  if (b.effect === 'ice') { 
+      ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(0, 5); ctx.lineTo(-9, 0); ctx.lineTo(0, -5); ctx.fill();
+      ctx.fillStyle = '#93c5fd'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(0, 4); ctx.lineTo(-8, 0); ctx.lineTo(0, -4); ctx.fill();
+  } else if (b.effect === 'cannon') { 
+      ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(-2, 0, 3, 0, Math.PI*2); ctx.fill();
+  } else if (b.effect === 'golf') {
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#ccc'; ctx.fillRect(-1, -1, 1, 1); ctx.fillRect(1, 1, 1, 1);
+  } else if (b.effect === 'laser') {
+      ctx.fillStyle = b.color; ctx.fillRect(-10, -1, 20, 2);
+      ctx.fillStyle = '#fff'; ctx.fillRect(-8, -0.5, 16, 1);
+  } else if (b.effect === 'missile') {
+      drawPixelRect(ctx, -6, -3, 12, 6, '#94a3b8'); 
+      drawPixelRect(ctx, 6, -2, 3, 4, '#ef4444'); 
+      drawPixelRect(ctx, -8, -2, 2, 4, '#fde047'); 
+  } else if (b.effect === 'tornado') { 
+      ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.ellipse(0, 0, 8, 4, t, 0, Math.PI*2); ctx.fill();
+  } else if (b.effect === 'lightning') { 
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(0, 0); ctx.lineTo(-4, 2); ctx.lineTo(6, 6); ctx.stroke();
+  } else if (b.effect === 'fire') {
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(-2, 0, 3, 0, Math.PI*2); ctx.fill();
+  } else if (b.effect === 'plasma') {
+      ctx.fillStyle = '#a855f7'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI*2); ctx.fill();
+  } else if (b.effect === 'energy') { 
+      drawPixelRect(ctx, -9, -5, 18, 10, '#000'); drawPixelRect(ctx, -8, -4, 16, 8, b.color);
+  } else {
+      ctx.fillStyle = b.color; 
+      switch(b.workerName) { 
+        case '인턴': drawPixelRect(ctx, -5, -7, 10, 14, '#000'); drawPixelRect(ctx, -4, -6, 8, 12, '#ffffff'); break; 
+        case '사원': drawPixelRect(ctx, -5, -5, 10, 10, '#000'); drawPixelRect(ctx, -4, -4, 8, 8, '#e11d48'); break; 
+        default: drawPixelRect(ctx, -4, -4, 8, 8, b.color); 
+      } 
+  }
+  ctx.restore(); 
+}
+
+// ==========================================
+// 8. 백엔드 게임 루프 연산
+// ==========================================
+function update(){
+  if(!gameStarted || isRewardModalOpen || isHiddenModalOpen) return; if (workersChanged) { calculateSynergy(); workersChanged = false; }
+  
+  timer -= 0.016 * gameSpeed; if (sirenTimer > 0) sirenTimer -= 0.016 * gameSpeed; if (guardBuffTimer > 0) guardBuffTimer -= 0.016 * gameSpeed;
+  if(timer <= 0) { const isBossRound = bossHP[wave] !== undefined; const bossAlive = monsters.some(m => m.boss); if (isBossRound && bossAlive) { endGame(false); return; } nextWaveSuccess(); }
+  
+  if (monsterSpawnCooldown > 0) {
+    monsterSpawnCooldown -= 0.016 * gameSpeed;
+  }
+
+  const isBossRound = bossHP[wave] !== undefined;
+  if(isBossRound) { if(!bossSpawnedThisWave) { timer = 210; spawnMonster(); } } 
+  else { 
+    if (monsterSpawnCooldown <= 0) {
+      let spawnChance = Math.min(0.40, 0.15 + (wave * 0.005)); 
+      if(Math.random() < spawnChance) {
+        spawnMonster();
+        monsterSpawnCooldown = 0.55; 
+      }
+    }
+  }
+
+  boxes.forEach((b, index) => {
+    b.timer -= 0.016 * gameSpeed;
+    if (b.timer <= 0) {
+      let finalSpawnType;
+      if (Math.random() < 0.02) {
+        finalSpawnType = hiddenTypes[Math.floor(Math.random() * 6)]; 
+        log(`✨ [대박!] 블라인드 박스에서 전설 직급 <span style='color:${finalSpawnType.color}'>[${finalSpawnType.name}]</span>이 출현했습니다!`);
+        celebrate(`✨ 박스에서 전설 ${finalSpawnType.name} 출현! ✨`); playSound('hidden');
+      } else {
+        finalSpawnType = workerTypes[0]; 
+        log("📦 블라인드 박스가 개봉되어 [인턴] 한 명이 출근했습니다."); playSound('summon');
+      }
+      workers.push({ x: b.x, y: b.y, type: finalSpawnType, typeName: finalSpawnType.name, cooldown: 0, attackAnim: 0, gauge: 0, skillTimer: 0 });
+      if (finalSpawnType.name === '안내원') triggerGuideSkill(b.x, b.y);
+      boxes.splice(index, 1);
+      workersChanged = true;
+    }
+  });
+
+  traps.forEach(t => {
+    monsters.forEach(m => {
+      if (Math.hypot(m.x - t.x, m.y - t.y) <= 60) {
+        m.slowTimer = 180; 
+      }
+    });
+  });
+  
+  // 💡 보스 및 미니 보스 최우선 타겟팅 로직 업데이트 완료
+  workers.forEach(w => { 
+    let speedBonusFactor = 1.0 + (equipmentStats.keyboardCount * 0.15);
+    if(w.cooldown > 0) w.cooldown -= (gameSpeed * synergyBonusSpd * speedBonusFactor); 
+    if(w.attackAnim > 0) w.attackAnim -= gameSpeed; 
+    
+    if (w.typeName === '얼음신룡') { w.skillTimer += 0.016 * gameSpeed; if (w.skillTimer >= 40) { w.skillTimer = 0; monsters.forEach(m => m.frozenTimer = 10); log(`❄️ 얼음신룡이 전장 빌런들을 10초간 빙결시켰습니다!`); playSound('legend'); } } 
+    
+    let target = null;
+    let bossTarget = null;
+    let activeRange = w.type.range + equipmentStats.rangeBonus;
+    let minSq = activeRange * activeRange; 
+    let minBossSq = activeRange * activeRange;
+    
+    monsters.forEach(m => { 
+        const dx = w.x - m.x; const dy = w.y - m.y; const distSq = dx*dx + dy*dy; 
+        if(distSq < activeRange * activeRange){ 
+            if (m.boss || m.miniBoss) {
+                if (distSq < minBossSq) { minBossSq = distSq; bossTarget = m; }
+            } else {
+                if (distSq < minSq) { minSq = distSq; target = m; }
+            }
+        } 
+    }); 
+    
+    // 사거리 내에 보스나 미니보스가 있다면 일반 타겟을 무시하고 보스를 공격
+    target = bossTarget || target;
+
+    if(target && w.cooldown <= 0){ shoot(w, target); w.cooldown = 25; } 
+  });
+
+  for(let i = meteors.length - 1; i >= 0; i--) {
+      let mt = meteors[i];
+      mt.y += 24 * gameSpeed; 
+      if (mt.y >= mt.targetY) {
+          monsters.forEach(m => {
+              if (Math.hypot(m.x - mt.x, m.y - mt.targetY) <= 120) { 
+                  m.hp -= mt.dmg; 
+              }
+          });
+          playSound('hit');
+          meteors.splice(i, 1);
+      }
+  }
+
+  for(let bi = bullets.length - 1; bi >= 0; bi--) { let b = bullets[bi]; if(!b.target || b.target.hp <= 0) { bullets.splice(bi, 1); continue; } const dx = b.target.x - b.x; const dy = b.target.y - b.y; const dist = Math.sqrt(dx*dx + dy*dy); if(!['투자자', '외국바이어', '청소부', '경비원', '보안팀장', '안내원', '세무사', '얼음신룡', '탱크'].includes(b.workerName)) { b.angle += 0.15 * gameSpeed; } if(dist < 15){ b.target.hp -= b.dmg; bullets.splice(bi, 1); } else { b.x += (dx / dist) * b.speed * gameSpeed; b.y += (dy / dist) * b.speed * gameSpeed; } }
+  for(let mi = monsters.length - 1; mi >= 0; mi--) { 
+    let m = monsters[mi]; 
+    moveMonster(m); 
+    if(m.hp <= 0){ 
+      if(m.boss) { 
+        monsters.splice(mi, 1); 
+        if (wave === 80) { endGame(true); } 
+        else { showBossReward(); } 
+        return; 
+      } else if (m.miniBoss) {
+        grantMiniBossReward();
+      } else { 
+        gold += 1; 
+      } 
+      monsters.splice(mi, 1); 
+    } 
+  }
+  updateUI();
+}
+
+function draw(){ 
+  ctx.save();
+  if (screenShakeDuration > 0) {
+    let dx = (Math.random() * 10 - 5); let dy = (Math.random() * 10 - 5);
+    ctx.translate(dx, dy); screenShakeDuration--;
+  }
+
+  try { 
+    drawOfficeMap(); 
+    
+    meteors.forEach(mt => {
+        ctx.save();
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = '#f97316';
+        
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(mt.x, mt.y - 35, 12, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(mt.x, mt.y - 18, 18, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(mt.x, mt.y, 25, 0, Math.PI*2); ctx.fill();
+        
+        ctx.restore();
+
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.4)'; 
+        ctx.beginPath(); 
+        ctx.ellipse(mt.x, mt.targetY, 45, 20, 0, 0, Math.PI*2); 
+        ctx.fill(); 
+    });
+
+    workers.forEach(drawWorker); bullets.forEach(drawBulletGraphic); 
+    monsters.forEach(m => { 
+      drawMonsterGraphic(ctx, m, wave); 
+      ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; 
+      ctx.strokeText(Math.floor(m.hp), m.x, m.y - m.size/2 - 6); ctx.fillStyle = '#ffffff'; ctx.fillText(Math.floor(m.hp), m.x, m.y - m.size/2 - 6); 
+      if(m.boss){ ctx.fillStyle = '#020617'; ctx.fillRect(250, 20, 500, 30); ctx.fillStyle = '#dc2626'; ctx.fillRect(250, 20, (m.hp / m.maxHp) * 500, 30); ctx.strokeStyle = '#475569'; ctx.strokeRect(250, 20, 500, 30); ctx.fillStyle = 'white'; ctx.font = 'bold 14px Arial'; let bName = bossNames[wave] || '부서 파괴자 임원'; ctx.fillText(`🚨 ${bName} (BOSS HP: ${Math.floor(m.hp)} / ${m.maxHp})`, 500, 40); } 
+    }); 
+    if (isBoxSelecting) { ctx.strokeStyle = 'rgba(37, 99, 235, 0.8)'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.fillStyle = 'rgba(37, 99, 235, 0.2)'; ctx.fillRect(startX, startY, lastMouseX - startX, lastMouseY - startY); ctx.strokeRect(startX, startY, lastMouseX - startX, lastMouseY - startY); ctx.setLineDash([]); } 
+  } catch(e) { console.error("Draw Error:", e); } 
+  ctx.restore();
+}
+
+function gameLoop() { try { update(); draw(); } catch(e) { console.error("Game Loop Error:", e); } requestAnimationFrame(gameLoop); }
+function init() { makeHoldable('btnHire', summonWorker); makeHoldable('btnUpgrade', upgradeDamage); const ratesDiv = document.getElementById('rates'); ratesDiv.innerHTML = workerTypes.map(t => `<div style="color:${t.color}; display:flex; justify-content:space-between;"><span>${t.name}</span><span>${t.chance}%</span></div>`).join(''); drawStaticBackground(); requestAnimationFrame(gameLoop); }
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
